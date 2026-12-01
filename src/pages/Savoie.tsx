@@ -5,6 +5,7 @@ import {
   CarteCompacte,
   CarteProduitsCompacte,
   ElementCarte,
+  EncadreBouchees,
   EnTeteLieu,
   FaitPratique,
   FinCommander,
@@ -100,6 +101,7 @@ const Savoie = () => {
       <EnTeteLieu lieu={LIEU} titre={TITRE} intro={INTRO} secteur="savoie" />
       <Horizon lieu="savoie" />
       <BandeauPratique faits={PRATIQUE} />
+      <EncadreBouchees />
 
       {/* Rien tant que moins de deux produits ont leur photo */}
       <GaleriePhotos titre={GALERIE} />

@@ -2,7 +2,7 @@ import { Instagram } from "lucide-react";
 import { Link } from "react-router-dom";
 import Logo from "./Logo";
 import { LIENS_LEGAUX } from "@/lib/legal";
-import { CHEMIN_GUIDE, CHEMIN_MARSEILLE, CHEMIN_SAVOIE } from "@/lib/fiches";
+import { CHEMIN_BOUCHEES, CHEMIN_GUIDE, CHEMIN_MARSEILLE, CHEMIN_SAVOIE } from "@/lib/fiches";
 import { BORDURE_PRODUIT } from "@/lib/bordures";
 
 const lienPied = "inline-block py-3 text-muted-foreground underline underline-offset-2 hover:text-foreground";
@@ -61,7 +61,7 @@ const Footer = () => {
         <div className="container max-w-6xl flex flex-col items-center gap-2">
           <Logo className="w-8 h-8" />
           {/* Zones desservies, en texte (lu par les moteurs de recherche) ; pas d'adresse postale.
-              Chaque ligne mène à sa page ; le guide de cuisson est cité en dessous. */}
+              Chaque ligne mène à sa page ; les bouchées et le guide de cuisson sont cités en dessous. */}
           <div className="text-sm text-muted-foreground text-center text-balance">
             <p>
               <Link to={CHEMIN_MARSEILLE} className={lienPied}>
@@ -73,6 +73,11 @@ const Footer = () => {
               <Link to={CHEMIN_SAVOIE} className={lienPied}>
                 En Savoie : Ferme de la Goëttaz, autour du <span className="whitespace-nowrap">Bourget-du-Lac</span>, d'
                 <span className="whitespace-nowrap">Aix-les-Bains</span> et de Chambéry
+              </Link>
+            </p>
+            <p>
+              <Link to={CHEMIN_BOUCHEES} className={lienPied}>
+                Bouchées apéritives
               </Link>
             </p>
             <p>

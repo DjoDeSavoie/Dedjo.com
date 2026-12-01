@@ -4,11 +4,12 @@ import { Toaster as Sonner } from "@/components/ui/sonner";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { CartProvider } from "./context/CartContext";
-// Pages d'arrivée (accueil, pages de lieu, fiches) : dans le paquet principal, pour s'afficher sans attendre
+// Pages d'arrivée (accueil, pages de lieu, fiches, bouchées) : dans le paquet principal, pour s'afficher sans attendre
 import Index from "./pages/Index";
 import Marseille from "./pages/Marseille";
 import Savoie from "./pages/Savoie";
 import FicheProduit from "./pages/FicheProduit";
+import BoucheesAperitives from "./pages/BoucheesAperitives";
 
 /* Pages chargées à part : leur code n'est téléchargé que quand on les ouvre. Le routeur garde la
    page actuelle à l'écran le temps du chargement (v7_startTransition), sans écran vide. */
@@ -65,6 +66,7 @@ const App = () => (
             <Route path="/la-cabosse" element={<FicheProduit key="cabosse" id="cabosse" />} />
             <Route path="/la-montagne" element={<FicheProduit key="montagne" id="montagne" />} />
             <Route path="/la-foret" element={<FicheProduit key="foret" id="foret" />} />
+            <Route path="/bouchees-aperitives" element={<BoucheesAperitives />} />
             <Route path="/cuisson-viennoiseries-surgelees" element={<GuideCuisson />} />
             <Route
               path="/atelier"

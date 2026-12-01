@@ -44,9 +44,19 @@ const CATALOGUE = [
   { id: "foret", nom: "La Forêt", pieces: 2, prix: 10, unite: "friands", famille: "feuilletés" },
   { id: "noix", nom: "La Noix", pieces: 2, prix: 10, unite: "friands", famille: "feuilletés" },
   { id: "goet", nom: "La Goët", pieces: 2, prix: 10, unite: "friands", famille: "feuilletés" },
+  // Bouchées apéritives (décembre 2026) : noms distincts des friands (e-mails, Sheet, stock).
+  // piecesTexte : contenu affiché quand il varie (« 15 à 20 bouchées »), pieces sert aux calculs.
+  // Famille « feuilletés » : DDM de 2 mois dans le stock, durée des feuilletés dans le rappel cuisson.
+  { id: "foret-bouchees", nom: "Bouchées La Forêt", pieces: 15, piecesTexte: "15 à 20", prix: 10, unite: "bouchées", famille: "feuilletés" },
+  { id: "montagne-bouchees", nom: "Bouchées La Montagne", pieces: 15, piecesTexte: "15 à 20", prix: 10, unite: "bouchées", famille: "feuilletés" },
 ];
 
-// Livraison (Marseille) : frais en dessous du seuil, offerte à partir du seuil (en sachets)
+// Onglet « Commandes » : les 8 premiers produits ont leur colonne entre « Ville » et « Frais de
+// livraison ». Tout produit ajouté ensuite a la sienne en fin de ligne, après « Version CGV » :
+// les colonnes et les commandes déjà enregistrées ne sont jamais décalées.
+const PRODUITS_COLONNES_INITIALES = 8;
+
+// Livraison (Marseille) : frais en dessous du seuil, offerte à partir du seuil (en sachets, bouchées comprises)
 const LIVRAISON = { offerteDes: 3, frais: 5 };
 
 // jour : 0 = dimanche … 5 = vendredi, 6 = samedi
@@ -59,7 +69,7 @@ const SECTEURS = {
 const SIGNATURE = "À très vite,\nJo — Dedjo\nL'artisanat chez soi · dedjo.com";
 
 // Cuisson (four préchauffé, directement sorti du congélateur), rappelée dans l'e-mail de récapitulatif.
-// Recopiée de CUISSON dans src/lib/catalog.ts.
+// Recopiée de CUISSON dans src/lib/catalog.ts (les bouchées suivent la durée des feuilletés).
 const CUISSON = { temperature: 180, minutes: { viennoiseries: 20, "feuilletés": 30 } };
 
 // Moyens de paiement à la remise, recopiés de MOYENS_PAIEMENT dans src/lib/catalog.ts
@@ -102,7 +112,7 @@ const EN_TETES = [
   "Adresse",
   "Code postal",
   "Ville",
-  ...CATALOGUE.map((p) => `${p.nom} (sachets)`),
+  ...CATALOGUE.slice(0, PRODUITS_COLONNES_INITIALES).map((p) => `${p.nom} (sachets)`),
   "Frais de livraison (€)",
   "Total (€)",
   "Créneau",
@@ -112,6 +122,8 @@ const EN_TETES = [
   "Payée",
   "E-mail envoyé",
   "Version CGV", // ajoutée en dernier : les colonnes existantes ne sont pas décalées
+  // Produits ajoutés après l'ouverture (bouchées…) : en fin de ligne, pour la même raison
+  ...CATALOGUE.slice(PRODUITS_COLONNES_INITIALES).map((p) => `${p.nom} (sachets)`),
 ];
 const COLONNE_EMAIL = EN_TETES.indexOf("E-mail envoyé") + 1;
 
@@ -399,7 +411,7 @@ function enregistrer(c) {
       c.adresse ? cellule(c.adresse.ligne) + (c.adresse.manuelle ? " (saisie manuelle)" : "") : "",
       c.adresse ? enTexte(c.adresse.codePostal) : "",
       c.adresse ? cellule(c.adresse.ville) : "",
-      ...c.lignes.map((l) => l.quantite || ""),
+      ...c.lignes.slice(0, PRODUITS_COLONNES_INITIALES).map((l) => l.quantite || ""),
       c.frais,
       c.total,
       c.creneau,
@@ -409,6 +421,7 @@ function enregistrer(c) {
       "", // Payée
       "", // E-mail envoyé (rempli juste après l'envoi)
       enTexte(c.cgvVersion), // en texte : sinon le Sheet en ferait une date
+      ...c.lignes.slice(PRODUITS_COLONNES_INITIALES).map((l) => l.quantite || ""),
     ]);
     SpreadsheetApp.flush();
     proprietes.setProperty("DERNIER_NUMERO", String(numero));
@@ -438,6 +451,13 @@ function echapper(valeur) {
   return String(valeur).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 }
 
+/** Contenu des sachets d'une ligne : « 12 pièces », « 15 à 20 bouchées » (« … par sachet » au-delà d'un). */
+function contenuSachets(l) {
+  const p = l.produit;
+  if (p.piecesTexte) return `${p.piecesTexte} ${p.unite}${l.quantite > 1 ? " par sachet" : ""}`;
+  return `${l.quantite * p.pieces} ${p.unite}`;
+}
+
 /** « 1× La Lune, 1× La Montagne » */
 function resumeProduits(c) {
   return c.lignes
@@ -464,7 +484,7 @@ function emailClient(c, id) {
   const produits = c.lignes
     .filter((l) => l.quantite > 0)
     .map((l) => ({
-      libelle: `${sachet(l.quantite)} ${l.produit.nom} (${l.quantite * l.produit.pieces} ${l.produit.unite})`,
+      libelle: `${sachet(l.quantite)} ${l.produit.nom} (${contenuSachets(l)})`,
       prix: euros(l.quantite * l.produit.prix),
     }));
   const livraison = !c.secteur.livraison

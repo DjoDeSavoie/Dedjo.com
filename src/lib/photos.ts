@@ -1,7 +1,8 @@
 /* ===================================================================
    PHOTOS DES PRODUITS
    Les fichiers sont préparés par « npm run photos » (voir le README) dans
-   src/assets/produits/ : {id}-{n}-600.webp et {id}-{n}-1200.webp, au format 4:3.
+   src/assets/produits/ : {id}-{n}-600.webp et {id}-{n}-1200.webp, au format 4:3
+   (ex. foret-bouchees-1-600.webp).
    n° 1 = photo de la carte, n° 2 et suivants = photos de la pop-up.
    Un produit sans photo n'a pas de zone image.
 
@@ -48,7 +49,7 @@ export const TAILLES_PHOTO = {
 
 const FICHIERS = import.meta.glob<string>("/src/assets/produits/*.webp", { eager: true, import: "default" });
 
-/** Les feuilletés n'ont pas de type dans le catalogue. */
+/** Les friands n'ont pas de type dans le catalogue (les bouchées en ont un). */
 const altParDefaut = (id: string) => {
   const p = ALL_PRODUCTS.find((produit) => produit.id === id);
   return p ? `${p.name} — ${p.type ?? "friand feuilleté salé"}` : "";
@@ -58,7 +59,8 @@ const PHOTOS: Record<string, Photo[]> = {};
 {
   const tailles: Record<string, { id: string; n: number; 600?: string; 1200?: string }> = {};
   for (const [chemin, url] of Object.entries(FICHIERS)) {
-    const m = /\/([a-z]+)-(\d+)-(600|1200)\.webp$/.exec(chemin);
+    // Id avec ou sans tiret : « lune-1-600.webp », « foret-bouchees-1-600.webp »
+    const m = /\/([a-z]+(?:-[a-z]+)*)-(\d+)-(600|1200)\.webp$/.exec(chemin);
     if (!m) continue;
     const cle = `${m[1]}-${m[2]}`;
     tailles[cle] ??= { id: m[1], n: Number(m[2]) };

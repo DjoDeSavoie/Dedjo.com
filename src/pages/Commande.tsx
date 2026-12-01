@@ -16,15 +16,20 @@ import {
   CONFIG,
   VIENNOISERIES,
   FEUILLETES,
+  BOUCHEES,
   JOURS_SEMAINE,
   MOYENS_PAIEMENT,
   PRIX_SACHET,
   SECTEURS,
   Product,
+  contenuSachet,
+  contenuSachets,
   eur,
+  nomComplet,
   pluralize,
 } from "@/lib/catalog";
 import { CGV_VERSION, DUREE_CONSERVATION_MENTIONS, EDITEUR, LIENS_LEGAUX } from "@/lib/legal";
+import { CHEMIN_BOUCHEES } from "@/lib/fiches";
 import { TAILLES_PHOTO, photosDe } from "@/lib/photos";
 import { useMetaPage } from "@/lib/seo";
 
@@ -75,9 +80,8 @@ const ETAPES: { numero: Etape; titre: string }[] = [
   { numero: 3, titre: "Tes coordonnées" },
 ];
 
-/** « 2 sachets · 12 pièces » */
-const sachetsLabel = (p: Product, qty: number) =>
-  `${pluralize(qty, "sachet", "sachets")} · ${qty * p.pieces} ${p.unit}`;
+/** « 2 sachets · 12 pièces », « 2 sachets · 15 à 20 bouchées par sachet » */
+const sachetsLabel = (p: Product, qty: number) => `${pluralize(qty, "sachet", "sachets")} · ${contenuSachets(p, qty)}`;
 
 const Commande = () => {
   useMetaPage({
@@ -237,9 +241,9 @@ const Commande = () => {
 
   /** Message prérempli pour WhatsApp, proposé en secours si l'envoi échoue. */
   const resumeSecours = () => {
-    const produits = [...VIENNOISERIES, ...FEUILLETES]
+    const produits = [...VIENNOISERIES, ...FEUILLETES, ...BOUCHEES]
       .filter((p) => (vienno[p.id] ?? friand[p.id] ?? 0) > 0)
-      .map((p) => `${vienno[p.id] ?? friand[p.id]}× ${p.name}`)
+      .map((p) => `${vienno[p.id] ?? friand[p.id]}× ${nomComplet(p)}`)
       .join(", ");
     const quand = form.date ? `, ${isLivraison ? "livraison" : "retrait"} le ${formatDate(form.date)}` : "";
     return `Bonjour, je n'arrive pas à valider ma commande sur le site : ${produits} (${eur(totalAPayer)})${quand}. ${form.prenom} ${form.nom}`.trim();
@@ -303,7 +307,7 @@ const Commande = () => {
             </h3>
             {p.type && <p className="text-xs text-muted-foreground">{p.type}</p>}
             <p className="text-xs font-bold text-[#185FA5]">
-              Sachet de {p.pieces} {p.unit} · {eur(p.price)}
+              Sachet de {contenuSachet(p)} · {eur(p.price)}
             </p>
             <ProductTags product={p} className="mt-1.5" />
           </div>
@@ -317,7 +321,7 @@ const Commande = () => {
                 type="button"
                 onClick={() => add(p.id, -1)}
                 disabled={count <= 0}
-                aria-label={`Retirer un sachet de ${p.name}`}
+                aria-label={`Retirer un sachet de ${nomComplet(p)}`}
                 className="w-11 h-11 rounded-xl border-2 border-border bg-white text-[#185FA5] font-bold text-xl leading-none transition hover:border-[#2A7FD0] hover:bg-[#eef5fc] disabled:opacity-40 disabled:cursor-not-allowed"
               >
                 −
@@ -331,7 +335,7 @@ const Commande = () => {
               <button
                 type="button"
                 onClick={() => add(p.id, 1)}
-                aria-label={`Ajouter un sachet de ${p.name}`}
+                aria-label={`Ajouter un sachet de ${nomComplet(p)}`}
                 className="w-11 h-11 rounded-xl border-2 border-border bg-white text-[#185FA5] font-bold text-xl leading-none transition hover:border-[#2A7FD0] hover:bg-[#eef5fc]"
               >
                 +
@@ -526,10 +530,24 @@ const Commande = () => {
         <section className="my-8">
           <h2 className={`${sectionTitle} mb-1`}>Les feuilletés salés</h2>
           <p className="text-muted-foreground mb-4 text-sm">
-            De gros friands feuilletés, garnis à la main. Chaque sachet contient {FEUILLETES[0].pieces} {FEUILLETES[0].unit} de la même gamme, pour <strong>{eur(PRIX_SACHET)}</strong>.
+            De gros friands feuilletés, garnis à la main. Chaque sachet contient {contenuSachet(FEUILLETES[0])} de la même gamme, pour <strong>{eur(PRIX_SACHET)}</strong>.
           </p>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
             {FEUILLETES.map((p) => renderCard(p, "friand"))}
+          </div>
+        </section>
+
+        {/* Bouchées apéritives : comptées avec les feuilletés (panier, livraison offerte) */}
+        <section className="my-8">
+          <h2 className={`${sectionTitle} mb-1`}>Les bouchées apéritives</h2>
+          <p className="text-muted-foreground mb-4 text-sm">
+            Des bouchées à partager, au coin du buffet ou à l'apéro. Chaque sachet contient {contenuSachet(BOUCHEES[0])} de la même gamme, pour <strong>{eur(PRIX_SACHET)}</strong>.{" "}
+            <Link to={CHEMIN_BOUCHEES} className={lienClass}>
+              Tout savoir sur les bouchées
+            </Link>
+          </p>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            {BOUCHEES.map((p) => renderCard(p, "friand"))}
           </div>
         </section>
 
@@ -703,7 +721,7 @@ const Commande = () => {
                   <span>{eur(viennoTotal)}</span>
                 </li>
               )}
-              {renderRecapLines(FEUILLETES, friand)}
+              {renderRecapLines([...FEUILLETES, ...BOUCHEES], friand)}
               {friandSachets > 0 && (
                 <li className="flex justify-between gap-3 py-1.5 font-bold text-[#185FA5]">
                   <span>Sous-total feuilletés ({pluralize(friandSachets, "sachet", "sachets")})</span>

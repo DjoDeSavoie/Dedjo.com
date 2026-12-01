@@ -1,20 +1,27 @@
 import { useState, useEffect } from "react";
 import { Link, useNavigate, useLocation } from "react-router-dom";
-import { ShoppingBasket } from "lucide-react";
+import { ChevronDown, ShoppingBasket } from "lucide-react";
 import Logo from "./Logo";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "./ui/dropdown-menu";
 import { useCart } from "@/context/CartContext";
-import { CHEMIN_MARSEILLE, CHEMIN_SAVOIE } from "@/lib/fiches";
+import { CHEMIN_BOUCHEES, CHEMIN_MARSEILLE, CHEMIN_SAVOIE } from "@/lib/fiches";
 import { defilement } from "@/lib/utils";
 
-const navLinks = [
+// Sections de l'accueil (défilement) et pages produits (vrais liens Link), dans l'ordre du menu
+type LienMenu = { id: string; label: string; to?: never } | { to: string; label: string; id?: never };
+
+const navLinks: LienMenu[] = [
   { id: "sweet-products", label: "Viennoiseries" },
   { id: "salty-pastries", label: "Feuilletés salés" },
+  { to: CHEMIN_BOUCHEES, label: "Apéro" },
   { id: "pizzas", label: "Les pizzas" },
   { id: "newsletter", label: "Grandir ensemble" },
 ];
 
 // Pages « où me trouver » : de vrais liens (Link), qui marchent depuis n'importe quelle page,
-// alors que les liens ci-dessus font défiler l'accueil jusqu'à une section
+// alors que les liens de section font défiler l'accueil jusqu'à une section. Sur ordinateur,
+// regroupées sous « Où me trouver » pour que le menu tienne sur une ligne dès 1024 px.
+const ouMeTrouver = "Où me trouver";
 const pageLinks = [
   { to: CHEMIN_MARSEILLE, label: "Marseille" },
   { to: CHEMIN_SAVOIE, label: "Savoie" },
@@ -44,7 +51,7 @@ const Navbar = () => {
       return;
     }
 
-    const sectionIds = [...navLinks, storyLink].map((l) => l.id);
+    const sectionIds = [...navLinks, storyLink].flatMap((l) => (l.id ? [l.id] : []));
     const observers: IntersectionObserver[] = [];
 
     sectionIds.forEach((id) => {
@@ -130,25 +137,52 @@ const Navbar = () => {
           </div>
 
           {/* Navigation desktop : liens sur une seule ligne, un peu plus serrés entre 1024 et 1280 px
-              pour que « Marseille » et « Savoie » tiennent sans retour à la ligne */}
-          <ul className="hidden lg:flex items-center gap-4 xl:gap-6 whitespace-nowrap">
+              pour que tout tienne sans retour à la ligne */}
+          <ul className="hidden lg:flex items-center gap-3 xl:gap-6 whitespace-nowrap">
             {navLinks.map((link) => (
-              <li key={link.id}>
-                <button
-                  onClick={() => goToSection(link.id)}
-                  className={linkClass(activeSection === link.id)}
+              <li key={link.id ?? link.to}>
+                {link.to ? (
+                  <Link to={link.to} className={linkClass(location.pathname === link.to)}>
+                    {link.label}
+                  </Link>
+                ) : (
+                  <button
+                    onClick={() => goToSection(link.id)}
+                    className={linkClass(activeSection === link.id)}
+                  >
+                    {link.label}
+                  </button>
+                )}
+              </li>
+            ))}
+            <li>
+              {/* Non modal : la page ne se fige pas et ne bouge pas à l'ouverture */}
+              <DropdownMenu modal={false}>
+                <DropdownMenuTrigger
+                  className={`inline-flex items-center gap-1 rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ${linkClass(
+                    pageLinks.some((link) => link.to === location.pathname)
+                  )}`}
                 >
-                  {link.label}
-                </button>
-              </li>
-            ))}
-            {pageLinks.map((link) => (
-              <li key={link.to}>
-                <Link to={link.to} className={linkClass(location.pathname === link.to)}>
-                  {link.label}
-                </Link>
-              </li>
-            ))}
+                  {ouMeTrouver}
+                  <ChevronDown className="w-3.5 h-3.5" strokeWidth={2.5} aria-hidden="true" />
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" sideOffset={10} className="min-w-[10rem] rounded-2xl border-border bg-background p-1.5 shadow-soft">
+                  {pageLinks.map((link) => (
+                    <DropdownMenuItem
+                      key={link.to}
+                      asChild
+                      className={`min-h-11 rounded-xl px-3 text-sm font-bold cursor-pointer focus:bg-primary/10 focus:text-primary ${
+                        location.pathname === link.to ? "text-primary" : "text-foreground"
+                      }`}
+                    >
+                      <Link to={link.to} aria-current={location.pathname === link.to ? "page" : undefined}>
+                        {link.label}
+                      </Link>
+                    </DropdownMenuItem>
+                  ))}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </li>
             <li>
               <Link
                 to="/commande"
@@ -199,13 +233,23 @@ const Navbar = () => {
               </li>
               <li role="separator" className="border-t border-border mx-3" />
               {navLinks.map((link) => (
-                <li key={link.id}>
-                  <button
-                    onClick={() => goToSection(link.id)}
-                    className={mobileLinkClass(activeSection === link.id)}
-                  >
-                    {link.label}
-                  </button>
+                <li key={link.id ?? link.to}>
+                  {link.to ? (
+                    <Link
+                      to={link.to}
+                      onClick={() => setIsMobileMenuOpen(false)}
+                      className={mobileLinkClass(location.pathname === link.to)}
+                    >
+                      {link.label}
+                    </Link>
+                  ) : (
+                    <button
+                      onClick={() => goToSection(link.id)}
+                      className={mobileLinkClass(activeSection === link.id)}
+                    >
+                      {link.label}
+                    </button>
+                  )}
                 </li>
               ))}
               <li role="separator" className="border-t border-border mx-3" />

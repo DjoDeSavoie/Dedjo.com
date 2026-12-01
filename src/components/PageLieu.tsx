@@ -6,16 +6,17 @@ import PhotoProduit from "./PhotoProduit";
 import TexteRiche from "./TexteRiche";
 import { StatutProduit } from "./ProductTags";
 import { trierParStatut, useDisponibilite } from "@/hooks/useDisponibilite";
-import { ALL_PRODUCTS, StatutSite } from "@/lib/catalog";
+import { ALL_PRODUCTS, StatutSite, contenuSachet } from "@/lib/catalog";
 import { BORDURE_PRODUIT } from "@/lib/bordures";
-import { ficheDe, typeDe } from "@/lib/fiches";
-import { HAUTEUR_PHOTO, LARGEUR_PHOTO, TAILLES_PHOTO, photosDe } from "@/lib/photos";
+import { CHEMIN_BOUCHEES, pageDe, typeDe } from "@/lib/fiches";
+import { HAUTEUR_PHOTO, LARGEUR_PHOTO, Photo, TAILLES_PHOTO, photosDe } from "@/lib/photos";
 import { cn, defilement } from "@/lib/utils";
 
 /* Briques des pages de lieu (/marseille, /savoie), d'après DESIGN.md : haut de page avec la photo
    de La Lune, horizon dessiné, bandeau pratique, galerie photos, étapes, carte compacte, signature
-   et questions repliées. Pensées d'abord pour un téléphone (390 px). Les fiches produits et le guide
-   de cuisson gardent les briques de PageContenu.tsx. */
+   et questions repliées. Pensées d'abord pour un téléphone (390 px). La page des bouchées
+   apéritives s'en sert aussi. Les fiches produits et le guide de cuisson gardent les briques de
+   PageContenu.tsx. */
 
 /** Largeur et marges du contenu : 16 px sur téléphone, 32 px au-delà, 64 rem au plus. */
 const LARGEUR = "max-w-5xl mx-auto";
@@ -77,12 +78,48 @@ export const LienCommander = ({ secteur, className }: { secteur: "marseille" | "
   </Link>
 );
 
-/** Bouton « Commander » de fin de page, centré. */
-export const FinCommander = ({ secteur }: { secteur: "marseille" | "savoie" }) => (
-  <div className={cn(MARGES, "pt-2 pb-10 md:pb-14 text-center")}>
+/** Bouton « Commander » de fin de page, centré, suivi d'un éventuel lien secondaire. */
+export const FinCommander = ({ secteur, lienSecondaire }: { secteur: "marseille" | "savoie"; lienSecondaire?: ReactNode }) => (
+  <div className={cn(MARGES, "pt-2 pb-10 md:pb-14 flex flex-col items-center gap-3 text-center")}>
     <LienCommander secteur={secteur} />
+    {lienSecondaire}
   </div>
 );
+
+/** Lien texte souligné en encre, avec une flèche (DESIGN.md, « Voir les viennoiseries → »). */
+export const LienFleche = ({ to, children, className }: { to: string; children: ReactNode; className?: string }) => (
+  <Link
+    to={to}
+    className={cn(
+      "inline-flex items-center gap-1.5 min-h-11 font-bold text-foreground underline underline-offset-4 decoration-foreground/40 hover:decoration-foreground",
+      className,
+    )}
+  >
+    {children}
+    <span aria-hidden="true">→</span>
+  </Link>
+);
+
+/* ███  ENCADRÉ BOUCHÉES — À MODIFIER  ███
+   Court encadré des pages /marseille et /savoie. Pour le retirer après les fêtes : passer à false. */
+const ENCADRE_BOUCHEES = true;
+const TEXTE_ENCADRE_BOUCHEES = "Nouveau : les bouchées apéritives savoyardes, pour l'apéro et les fêtes.";
+
+/** « Nouveau : les bouchées apéritives… » et le lien vers leur page, sur fond ivoire. */
+export const EncadreBouchees = () =>
+  ENCADRE_BOUCHEES ? (
+    <div className={cn(MARGES, "pb-2")}>
+      <p
+        className={cn(
+          LARGEUR,
+          "flex flex-wrap items-center justify-between gap-x-4 gap-y-0.5 section-yellow border border-border rounded-2xl pl-4 pr-3 py-1.5 md:pl-5 text-foreground",
+        )}
+      >
+        <span className="py-2">{TEXTE_ENCADRE_BOUCHEES}</span>
+        <LienFleche to={CHEMIN_BOUCHEES}>Découvrir</LienFleche>
+      </p>
+    </div>
+  ) : null;
 
 /* ===================================================================
    Haut de page
@@ -92,34 +129,46 @@ export const FinCommander = ({ secteur }: { secteur: "marseille" | "savoie" }) =
 const photoLune = photosDe("lune")[0];
 
 interface EnTeteLieuProps {
-  /** Ligne de lieu, au-dessus du titre. */
-  lieu: string;
+  /** Ligne de lieu, au-dessus du titre (facultative). */
+  lieu?: string;
   /** Le seul h1 de la page. */
   titre: string;
   intro: string;
   secteur: "marseille" | "savoie";
+  /** Photo de droite : La Lune par défaut ; null, pas de photo. */
+  photo?: Photo | null;
+  /** Lien secondaire, à côté du bouton « Commander ». */
+  lienSecondaire?: ReactNode;
 }
 
 /** Haut d'une page de lieu : lieu, h1, intro, bouton, et la photo de La Lune (à droite sur ordinateur). */
-export const EnTeteLieu = ({ lieu, titre, intro, secteur }: EnTeteLieuProps) => (
+export const EnTeteLieu = ({ lieu, titre, intro, secteur, photo = photoLune, lienSecondaire }: EnTeteLieuProps) => (
   <header className={cn(MARGES, "pt-24 md:pt-32 pb-4 md:pb-6")}>
-    <div className={cn(LARGEUR, "grid gap-5 md:grid-cols-[1.15fr_1fr] md:items-center md:gap-12")}>
+    <div className={cn(LARGEUR, "grid gap-5 md:items-center md:gap-12", photo && "md:grid-cols-[1.15fr_1fr]")}>
       <div>
-        <p className="text-sm text-muted-foreground">{lieu}</p>
-        <h1 className="font-display text-[2rem] md:text-[2.75rem] leading-[1.1] text-brand-night text-balance mt-2">
+        {lieu && <p className="text-sm text-muted-foreground">{lieu}</p>}
+        <h1
+          className={cn(
+            "font-display text-[2rem] md:text-[2.75rem] leading-[1.1] text-brand-night text-balance max-w-[48rem]",
+            lieu && "mt-2",
+          )}
+        >
           {titre}
         </h1>
         <p className="mt-3 text-base md:text-lg leading-relaxed text-foreground/90 max-w-[36rem]">{intro}</p>
-        <LienCommander secteur={secteur} className="mt-5" />
+        <div className="mt-5 flex flex-wrap items-center gap-x-6 gap-y-3">
+          <LienCommander secteur={secteur} />
+          {lienSecondaire}
+        </div>
       </div>
-      {photoLune && (
+      {photo && (
         <img
-          src={photoLune.petite}
-          srcSet={`${photoLune.petite} 600w, ${photoLune.grande} 1200w`}
+          src={photo.petite}
+          srcSet={`${photo.petite} 600w, ${photo.grande} 1200w`}
           sizes="(min-width: 1088px) 410px, (min-width: 768px) calc(43vw - 48px), 224px"
           width={LARGEUR_PHOTO}
           height={HAUTEUR_PHOTO}
-          alt={photoLune.alt}
+          alt={photo.alt}
           loading="eager"
           // React 18 ne connaît que l'attribut HTML en minuscules
           {...{ fetchpriority: "high" }}
@@ -296,7 +345,7 @@ export const GaleriePhotos = ({ titre }: { titre: string }) => {
         >
           {produits.map((p) => {
             const photo = photosDe(p.id)[0];
-            const fiche = ficheDe(p.id);
+            const page = pageDe(p.id);
             const contenu = (
               <>
                 <PhotoProduit photo={photo} sizes={TAILLES_PHOTO.galerie} />
@@ -307,9 +356,9 @@ export const GaleriePhotos = ({ titre }: { titre: string }) => {
             const carte = cn("block h-full bg-creme-carte border-2 rounded-2xl p-2.5 md:p-3", BORDURE_PRODUIT[p.id]);
             return (
               <li key={p.id} className="snap-start flex-shrink-0 w-[64%] sm:w-[40%] md:w-[calc((100%-2rem)/3)]">
-                {fiche ? (
+                {page ? (
                   <Link
-                    to={fiche.chemin}
+                    to={page}
                     className={cn(
                       carte,
                       "transition-shadow hover:shadow-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
@@ -333,13 +382,16 @@ export const GaleriePhotos = ({ titre }: { titre: string }) => {
    Étapes en ligne
    =================================================================== */
 
+/** Colonnes des étapes selon leur nombre : trois côte à côte, quatre en deux rangées puis côte à côte. */
+const COLONNES_ETAPES: Record<number, string> = { 4: "md:grid-cols-2 lg:grid-cols-4" };
+
 /**
  * Trois étapes côte à côte (en colonne sur téléphone), grand chiffre en Young Serif.
  * Dans un texte : [mots](/adresse) crée un lien.
  */
 export const EtapesEnLigne = ({ titre, etapes }: { titre: string; etapes: string[] }) => (
   <SectionTitree titre={titre}>
-    <ol className="grid gap-4 md:grid-cols-3 md:gap-8">
+    <ol className={cn("grid gap-4 md:gap-8", COLONNES_ETAPES[etapes.length] ?? "md:grid-cols-3")}>
       {etapes.map((etape, i) => (
         <li key={i} className="flex items-start gap-4 md:block">
           <span aria-hidden="true" className="font-display text-4xl md:text-5xl leading-none text-brand-night w-7 flex-shrink-0">
@@ -491,7 +543,8 @@ export const QuestionsRepliees = ({ titre, questions }: { titre: string; questio
 );
 
 /**
- * Les produits du catalogue en carte compacte : nom (lien vers la fiche), type, contenu du sachet.
+ * Les produits du catalogue en carte compacte : nom (lien vers la fiche, ou la page des bouchées),
+ * type, contenu du sachet.
  * Avec `avecStatut`, la disponibilité lue dans le stock de Marseille (useDisponibilite).
  */
 export const CarteProduitsCompacte = ({
@@ -507,9 +560,9 @@ export const CarteProduitsCompacte = ({
   const elements: ElementCarte[] = ALL_PRODUCTS.map((p) => ({
     cle: p.id,
     nom: p.name,
-    chemin: ficheDe(p.id)?.chemin,
+    chemin: pageDe(p.id),
     type: typeDe(p),
-    contenu: `Sachet de ${p.pieces} ${p.unit}`,
+    contenu: `Sachet de ${contenuSachet(p)}`,
     statut: avecStatut ? statut(p.id) : undefined,
   }));
   return <CarteCompacte titre={titre} elements={elements} note={note} />;

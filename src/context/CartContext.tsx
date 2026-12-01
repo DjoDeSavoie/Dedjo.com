@@ -1,10 +1,13 @@
 import { createContext, useContext, useState, useMemo, useCallback, useEffect, ReactNode } from "react";
 import { toast } from "sonner";
-import { VIENNOISERIES, FEUILLETES, countSachets, sachetsTotal } from "@/lib/catalog";
+import { VIENNOISERIES, FEUILLETES, BOUCHEES, Product, countSachets, nomComplet, sachetsTotal } from "@/lib/catalog";
 import { useDisponibilite } from "@/hooks/useDisponibilite";
 
 /** Nombre de sachets par produit (id → quantité). */
 type Counts = Record<string, number>;
+
+/** Le salé du panier (« friand ») : friands et bouchées apéritives, un seul sous-total « feuilletés ». */
+const SALES: Product[] = [...FEUILLETES, ...BOUCHEES];
 
 interface CartContextValue {
   vienno: Counts;
@@ -27,7 +30,7 @@ const buildInitial = (products: { id: string }[]): Counts =>
 
 export const CartProvider = ({ children }: { children: ReactNode }) => {
   const [vienno, setVienno] = useState<Counts>(() => buildInitial(VIENNOISERIES));
-  const [friand, setFriand] = useState<Counts>(() => buildInitial(FEUILLETES));
+  const [friand, setFriand] = useState<Counts>(() => buildInitial(SALES));
 
   const { statut } = useDisponibilite();
 
@@ -49,27 +52,27 @@ export const CartProvider = ({ children }: { children: ReactNode }) => {
 
   // Un produit qui passe à « victime » pendant la visite quitte le panier, avec un message
   useEffect(() => {
-    const retirer = (produits: { id: string; name: string }[], panier: Counts, vider: (ids: string[]) => void) => {
+    const retirer = (produits: Product[], panier: Counts, vider: (ids: string[]) => void) => {
       const partis = produits.filter((p) => (panier[p.id] || 0) > 0 && statut(p.id) === "victime");
       if (!partis.length) return;
       vider(partis.map((p) => p.id));
-      partis.forEach((p) => toast.warning(`${p.name} est victime de son succès, on l'a retiré de ton panier.`));
+      partis.forEach((p) => toast.warning(`${nomComplet(p)} est victime de son succès, on l'a retiré de ton panier.`));
     };
     const sans = (ids: string[]) => (prev: Counts) => ids.reduce((o, id) => ({ ...o, [id]: 0 }), prev);
     retirer(VIENNOISERIES, vienno, (ids) => setVienno(sans(ids)));
-    retirer(FEUILLETES, friand, (ids) => setFriand(sans(ids)));
+    retirer(SALES, friand, (ids) => setFriand(sans(ids)));
   }, [statut, vienno, friand]);
 
   const clear = useCallback(() => {
     setVienno(buildInitial(VIENNOISERIES));
-    setFriand(buildInitial(FEUILLETES));
+    setFriand(buildInitial(SALES));
   }, []);
 
   const value = useMemo<CartContextValue>(() => {
     const viennoSachets = countSachets(vienno);
     const friandSachets = countSachets(friand);
     const viennoTotal = sachetsTotal(VIENNOISERIES, vienno);
-    const friandTotal = sachetsTotal(FEUILLETES, friand);
+    const friandTotal = sachetsTotal(SALES, friand);
     return {
       vienno,
       friand,

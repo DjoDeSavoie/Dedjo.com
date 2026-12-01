@@ -3,6 +3,7 @@ import {
   BandeauPratique,
   BlocLieu,
   CarteProduitsCompacte,
+  EncadreBouchees,
   EnTeteLieu,
   EtapesEnLigne,
   FaitPratique,
@@ -37,7 +38,7 @@ const MINUTES = CUISSON.minutes;
 /* ███  TEXTES — À MODIFIER  ███
    Dans un texte : [mots](/adresse) crée un lien, **mots** met en gras.
    Les jours, prix, frais, durées et température viennent du catalogue. */
-const TITRE_ONGLET = "Viennoiseries et feuilletés à cuire, livrés à Marseille · Dedjo";
+const TITRE_ONGLET = "Viennoiseries et feuilletés savoyards à cuire, livrés à Marseille · Dedjo";
 const DESCRIPTION = `Croissants, pains au chocolat et feuilletés savoyards faits main, à cuire direct du congélateur. Livrés le ${JOUR_LIVRAISON} matin à Marseille, Allauch et Plan-de-Cuques.`;
 
 const LIEU = "Marseille · Allauch · Plan-de-Cuques";
@@ -99,6 +100,7 @@ const Marseille = () => {
       <EnTeteLieu lieu={LIEU} titre={TITRE} intro={INTRO} secteur="marseille" />
       <Horizon lieu="marseille" />
       <BandeauPratique faits={PRATIQUE} />
+      <EncadreBouchees />
 
       {/* Rien tant que moins de deux produits ont leur photo */}
       <GaleriePhotos titre={GALERIE} />

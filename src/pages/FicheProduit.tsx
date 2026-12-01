@@ -5,8 +5,17 @@ import ProductTags, { StatutProduit } from "@/components/ProductTags";
 import TexteRiche from "@/components/TexteRiche";
 import { useCart } from "@/context/CartContext";
 import { useDisponibilite } from "@/hooks/useDisponibilite";
-import { ALL_PRODUCTS, JOURS_SEMAINE, ProductId, SECTEURS, VIENNOISERIES, eur } from "@/lib/catalog";
-import { CHEMIN_GUIDE, CHEMIN_MARSEILLE, CHEMIN_SAVOIE, LIEN_GUIDE, ficheDe, liensFiches, titreFiche } from "@/lib/fiches";
+import { ALL_PRODUCTS, JOURS_SEMAINE, ProductId, SECTEURS, VIENNOISERIES, contenuSachet, eur } from "@/lib/catalog";
+import {
+  CHEMIN_BOUCHEES,
+  CHEMIN_GUIDE,
+  CHEMIN_MARSEILLE,
+  CHEMIN_SAVOIE,
+  LIEN_GUIDE,
+  ficheDe,
+  liensFiches,
+  titreFiche,
+} from "@/lib/fiches";
 import { TAILLES_PHOTO, photosDe } from "@/lib/photos";
 import { ORIGINE_SITE, useDonneesStructurees, useMetaPage } from "@/lib/seo";
 
@@ -27,6 +36,8 @@ const OU_LE_TROUVER = {
   ],
 };
 const AJOUTER = "+ Panier";
+/** Fiches de La Montagne et La Forêt (enBouchees dans src/lib/fiches.ts) : lien vers la page des bouchées. */
+const AUSSI_EN_BOUCHEES = `[Aussi en bouchées apéritives](${CHEMIN_BOUCHEES})`;
 
 /**
  * Fiche d'un produit : la même page pour les quatre routes (/la-lune, /la-cabosse, /la-montagne,
@@ -66,7 +77,7 @@ const FicheProduit = ({ id }: { id: ProductId }) => {
   const ajouterAuPanier = () => {
     (estViennoiserie ? addVienno : addFriand)(id, 1);
     toast.success(`1 sachet de ${product.name} ajouté au panier`, {
-      description: `${product.pieces} ${product.unit} · ${eur(product.price)}`,
+      description: `${contenuSachet(product)} · ${eur(product.price)}`,
     });
   };
 
@@ -108,11 +119,18 @@ const FicheProduit = ({ id }: { id: ProductId }) => {
                 <StatutProduit statut={statut(id)} className="ml-auto" />
               )}
             </div>
+
+            {/* 5. La même gamme en bouchées apéritives (La Montagne, La Forêt) */}
+            {fiche.enBouchees && (
+              <p className="mt-4">
+                <TexteRiche texte={AUSSI_EN_BOUCHEES} />
+              </p>
+            )}
           </div>
         </div>
       </header>
 
-      {/* 5. Cuisson : la préparation de l'étiquette, et le lien vers le guide */}
+      {/* 6. Cuisson : la préparation de l'étiquette, et le lien vers le guide */}
       <SectionPage titre={CUISSON_TITRE}>
         <p>
           <TexteRiche texte={label.preparation} />
@@ -122,19 +140,19 @@ const FicheProduit = ({ id }: { id: ProductId }) => {
         </p>
       </SectionPage>
 
-      {/* 6. Étiquette : même affichage que la pop-up « Voir les détails » de l'accueil */}
+      {/* 7. Étiquette : même affichage que la pop-up « Voir les détails » de l'accueil */}
       <SectionPage titre={INGREDIENTS_TITRE} fond="ciel">
         <div className="bg-card rounded-2xl shadow-soft p-5 space-y-4">
           <MentionsEtiquette label={label} variante="page" />
         </div>
       </SectionPage>
 
-      {/* 7. Où le trouver */}
+      {/* 8. Où le trouver */}
       <SectionPage titre={OU_LE_TROUVER.titre}>
         <Points points={OU_LE_TROUVER.lignes} puce="→" />
       </SectionPage>
 
-      {/* 8. Les trois autres fiches */}
+      {/* 9. Les trois autres fiches */}
       <LiensPages titre="Les autres produits" liens={liensFiches(id)} />
     </PageContenu>
   );

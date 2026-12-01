@@ -8,12 +8,13 @@
    src/App.tsx, sa règle dans netlify.toml et son adresse dans
    public/sitemap.xml.
    =================================================================== */
-import { ALL_PRODUCTS, CUISSON, Product, ProductId, eur } from "./catalog";
+import { ALL_PRODUCTS, CUISSON, Product, ProductId, estBouchee, eur } from "./catalog";
 
 /* --- Adresses des pages citées à plusieurs endroits du site (menu, pied de page, liens) --- */
 export const CHEMIN_MARSEILLE = "/marseille";
 export const CHEMIN_SAVOIE = "/savoie";
 export const CHEMIN_GUIDE = "/cuisson-viennoiseries-surgelees";
+export const CHEMIN_BOUCHEES = "/bouchees-aperitives";
 
 /** Texte du lien vers le guide de cuisson, le même partout. */
 export const LIEN_GUIDE = "Tous mes conseils de cuisson";
@@ -30,6 +31,8 @@ export interface Fiche {
   type?: string;
   /** Texte d'intro, affiché avant la description de l'étiquette. */
   intro: string;
+  /** Vrai : la gamme existe aussi en bouchées apéritives (ligne et lien vers leur page). */
+  enBouchees?: boolean;
 }
 
 const produit = (id: ProductId): Product => ALL_PRODUCTS.find((p) => p.id === id)!;
@@ -64,6 +67,7 @@ export const FICHES: Fiche[] = [
     titre: "La Montagne · Friand reblochon, lardons et oignons à cuire · Dedjo",
     description: `Friand feuilleté pur beurre au reblochon AOP, lardons et oignons, surgelé cru : ${MINUTES.feuilletes} minutes au four. ${sachet("montagne")}, à Marseille et en Savoie.`,
     type: "Friand au reblochon, lardons et oignons",
+    enBouchees: true,
     intro:
       "La Montagne, c'est la tartiflette en feuilleté. Du reblochon AOP, des lardons fumés et des oignons, dans une pâte feuilletée pur beurre. Trente minutes au four, direct du congélateur : le feuilletage croustille et le reblochon fond.",
   },
@@ -73,13 +77,17 @@ export const FICHES: Fiche[] = [
     titre: "La Forêt · Feuilleté champignons et fromages savoyards · Dedjo",
     description: `Feuilleté pur beurre aux champignons, béchamel et fromages à fondue savoyarde, surgelé cru : ${MINUTES.feuilletes} minutes au four. ${sachet("foret")}.`,
     type: "Feuilleté aux champignons et fromages savoyards",
+    enBouchees: true,
     intro:
-      "La Forêt, c'est le goût d'une fondue savoyarde dans un feuilleté. Des champignons de Paris, une béchamel douce et des fromages à fondue de Savoie (Beaufort, Abondance, Meule de Savoie), dans une pâte feuilletée pur beurre. Trente minutes au four, et le fromage file.",
+      "La Forêt, c'est le goût d'une fondue savoyarde dans un feuilleté. Des champignons de Paris, une béchamel douce et des fromages à fondue de Savoie (Emmental de Savoie, Cœur de Savoie, Abondance et Beaufort), dans une pâte feuilletée pur beurre. Trente minutes au four, et le fromage file.",
   },
 ];
 
 /** La fiche d'un produit ; rien s'il n'en a pas (encore). */
 export const ficheDe = (id: string): Fiche | undefined => FICHES.find((f) => f.id === id);
+
+/** Page d'un produit : sa fiche, la page des bouchées pour une bouchée, sinon rien. */
+export const pageDe = (id: string): string | undefined => ficheDe(id)?.chemin ?? (estBouchee(id) ? CHEMIN_BOUCHEES : undefined);
 
 /** Type affiché à côté du nom : celui de la fiche, sinon celui du catalogue (les feuilletés n'en ont pas). */
 export const typeDe = (p: Product): string => ficheDe(p.id)?.type ?? p.type ?? "Friand feuilleté salé";

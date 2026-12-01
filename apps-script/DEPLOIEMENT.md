@@ -194,7 +194,7 @@ Ouvre ensuite `http://localhost:8888/commande`. `npm run dev` seul ne fait pas t
 - **Changer un prix, le nombre de pièces, les frais ou le seuil de livraison** : modifie **à la fois** `src/lib/catalog.ts` (le site) **et** les constantes `CATALOGUE` / `LIVRAISON` / `SECTEURS` en haut de `Code.gs` (le script, qui recalcule le total), puis redéploie les deux.
 - **Changer les moyens de paiement ou la durée de cuisson** : même chose, `MOYENS_PAIEMENT` et `CUISSON` dans `src/lib/catalog.ts`, `PAIEMENT` et `CUISSON` dans `Code.gs`.
 - **Modifier les CGV** : donne une nouvelle date à `CGV_VERSION` dans `src/lib/legal.ts`, et **ajoute** cette date à `CGV_VERSIONS` en haut de `Code.gs` (garde l'ancienne quelques jours, pour les visiteurs qui ont encore l'ancienne page ouverte). Publie **d'abord le script** (nouvelle version), **puis** le site : sinon le script refuserait la nouvelle version.
-- **Ajouter un produit** : même chose. Ajoute-le aux deux endroits ; une nouvelle colonne apparaîtra dans un **nouvel** onglet « Commandes » (renomme l'ancien en « Commandes (archive) » avant la première commande, pour que les en-têtes se recréent). Relance ensuite `initialiserStock` : il ajoute le produit au classeur Stock, avec le même id.
+- **Ajouter un produit** : même chose. Ajoute-le aux deux endroits, **à la fin** de `CATALOGUE` dans `Code.gs` : sa colonne « … (sachets) » s'ajoute toute seule en fin de ligne de l'onglet « Commandes », après « Version CGV », à la première commande (les colonnes et les commandes déjà enregistrées ne bougent pas, rien à archiver). Publie le script **avant** le site. Relance ensuite `initialiserStock` : il ajoute le produit au classeur Stock, avec le même id (voir « Bouchées apéritives » plus bas).
 
 ## Dépannage
 
@@ -256,7 +256,7 @@ Les lots 1 à 5 partent ensemble : la branche `atelier/mise-en-service` contient
 
 1. Éditeur Apps Script : crée le fichier `Stock`, colle **tout** `apps-script/Stock.gs`, remplace **tout** `Code.gs` par `apps-script/Code.gs`, puis 💾 Enregistrer (lot 1, point 1).
 2. Ajoute la propriété `STOCK_SECRET` (`openssl rand -hex 24`) et garde la valeur pour l'étape 6 (lot 1, point 2).
-3. Lance **`initialiserStock`**, puis **`testerStock`** : le classeur « Dedjo — Stock » apparaît dans ton Drive avec ses 9 onglets, et les 8 produits sont « bientot » (lot 1, point 3).
+3. Lance **`initialiserStock`**, puis **`testerStock`** : le classeur « Dedjo — Stock » apparaît dans ton Drive avec ses onglets, et les 10 produits (bouchées comprises) sont « bientot » (lot 1, point 3).
 4. **Nouvelle version** du déploiement (lot 1, point 4). L'URL ne change pas.
 5. Contrôle : note la valeur de la propriété `DERNIER_NUMERO`, puis lance **`testerCommande`** : la commande de test arrive comme avant. Supprime sa ligne dans l'onglet « Commandes » et **remets `DERNIER_NUMERO` à la valeur notée** (pas à `0` : de vraies commandes existent déjà, leurs numéros ne doivent pas resservir).
 
@@ -610,6 +610,20 @@ Le script crée seul, au premier appel après sa mise à jour, l'onglet `Product
   2. Réglages › Articles › **Nouvel article** : matière première « Beurre plaquette », en kg (son identifiant sera `mp-beurre-plaquette`, le même que le catalogue initial : pas de doublon si tu relances un jour `initialiserStock`).
   3. Si un lot reçu comme « Beurre » était en fait de la plaquette : sors-le de « Beurre de tourage » (Sortie › Autre, note « reclassé en plaquette ») et refais sa réception en « Beurre plaquette » avec le même n° de lot et la même DDM.
   4. Dans tes recettes (Réglages › Articles › le produit › Recette), remplace le beurre par le bon des deux là où c'est de la plaquette.
+
+### Bouchées apéritives (décembre 2026)
+
+Deux nouveaux produits, `foret-bouchees` « Bouchées La Forêt » et `montagne-bouchees` « Bouchées La Montagne » : sachets de 15 à 20 bouchées à 10 €, famille « feuilletés » (DDM de 2 mois), comptés comme des sachets pour la livraison offerte. Dans cet ordre :
+
+1. **Script d'abord** : recolle `Code.gs` **et** `Stock.gs`, puis **Déployer > Gérer les déploiements > ✏️ > Version : Nouvelle version > Déployer**. Si le site part avant, une commande de bouchées est refusée (« Produit inconnu dans le panier »).
+2. **Classeur Stock** : lance **`initialiserStock`**. Sur ton classeur déjà rempli, c'est sans risque : il n'ajoute que les articles absents (comparés par id), en fin d'onglet « Articles », et ne touche ni aux lignes existantes, ni aux lots, ni aux mouvements (vérifié par les tests : `npm run test:atelier`). Les bouchées prennent les codes lot 9 et 10 ; si un de ces codes sert déjà (code changé dans Réglages), le premier nombre libre. ⚠️ Il ajoute aussi les autres articles du catalogue initial qui manqueraient : « Beurre plaquette » (`mp-beurre-plaquette`) si tu ne l'as pas encore créé (voir « Arrivée à la ferme, et deux beurres » : il ne reste alors qu'à renommer « Beurre » en « Beurre de tourage »).
+3. **Atelier › Réglages › Articles** : pour chaque bouchée, confirme le **code lot** (celui imprimé sur l'étiquette), et règle les seuils de Marseille et de la ferme. « Pièces par sachet » vaut 15 (le bas de la fourchette) : c'est ce chiffre que l'Atelier affiche.
+4. **Site** : publie-le. Les bouchées apparaissent sur l'accueil, la page `/bouchees-aperitives`, la page Commande, et dans les onglets Stock (Marseille et ferme) de l'Atelier.
+5. **Onglet « Commandes »** : les colonnes « Bouchées La Forêt (sachets) » et « Bouchées La Montagne (sachets) » apparaissent en fin de ligne à la première commande. Rien à archiver.
+
+Avec `STOCK_ACTIF` à `oui`, une bouchée reste « Bientôt disponible » sur le site tant qu'aucune production n'est saisie à Marseille. Sans `STOCK_ACTIF`, le site suit `DISPONIBILITE_SECOURS` (les bouchées y sont commandables).
+
+La planification de production (onglet Production) ne propose pas encore les bouchées : elles n'ont ni famille ni rendement dans `src/atelier/production.ts` et les réglages de production.
 
 ### Les propriétés du stock
 

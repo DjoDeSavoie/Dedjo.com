@@ -85,6 +85,11 @@
   status = 200
 
 [[redirects]]
+  from = "/bouchees-aperitives"
+  to = "/index.html"
+  status = 200
+
+[[redirects]]
   from = "/atelier"
   to = "/index.html"
   status = 200
