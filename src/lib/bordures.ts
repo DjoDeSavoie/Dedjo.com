@@ -16,4 +16,7 @@ export const BORDURE_PRODUIT: Record<ProductId, string> = {
   foret: "border-product-foret",
   goet: "border-product-goet",
   noix: "border-product-noix",
+  // Bouchées : la bordure du friand de la même gamme
+  "foret-bouchees": "border-product-foret",
+  "montagne-bouchees": "border-product-montagne",
 };

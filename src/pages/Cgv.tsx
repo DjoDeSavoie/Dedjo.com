@@ -7,7 +7,9 @@ import {
   MOYENS_PAIEMENT,
   PRIX_SACHET,
   SECTEURS,
+  contenuSachet,
   eur,
+  nomComplet,
   pluralize,
 } from "@/lib/catalog";
 import { CGV_DETAILS, CGV_VERSION, EDITEUR, dateLongue } from "@/lib/legal";
@@ -63,7 +65,7 @@ const Cgv = () => {
         <Liste>
           {ALL_PRODUCTS.map((p) => (
             <li key={p.id}>
-              {p.name} : {p.pieces} {p.unit}
+              {nomComplet(p)} : {contenuSachet(p)}
             </li>
           ))}
         </Liste>

@@ -52,25 +52,94 @@ test("initialiserStock crée le classeur, ses onglets et le catalogue initial, s
   );
   const articles = env.onglet("Articles");
   const produits = articles.filter((a) => a["Catégorie"] === "produit");
-  assert.deepEqual(produits.map((a) => a.Id), ["lune", "cabosse", "grappe", "rose", "montagne", "foret", "noix", "goet"]);
-  assert.deepEqual(produits.map((a) => a["Code lot"]), ["1", "2", "3", "4", "5", "6", "7", "8"]);
-  assert.deepEqual(produits.map((a) => a["Conservation (mois)"]), [4, 4, 4, 4, 2, 2, 2, 2]);
-  assert.deepEqual(produits.map((a) => a["Code lot confirmé"]), ["oui", "non", "non", "non", "non", "non", "non", "non"]);
+  assert.deepEqual(produits.map((a) => a.Id), [
+    "lune", "cabosse", "grappe", "rose", "montagne", "foret", "noix", "goet", "foret-bouchees", "montagne-bouchees",
+  ]);
+  assert.deepEqual(produits.map((a) => a["Code lot"]), ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10"]);
+  assert.deepEqual(produits.map((a) => a["Conservation (mois)"]), [4, 4, 4, 4, 2, 2, 2, 2, 2, 2]);
+  assert.deepEqual(produits.map((a) => a["Code lot confirmé"]), ["oui", "non", "non", "non", "non", "non", "non", "non", "non", "non"]);
   assert.equal(produits.find((a) => a.Id === "grappe")["Pièces par sachet"], 4);
+  assert.equal(produits.find((a) => a.Id === "foret-bouchees").Nom, "Bouchées La Forêt");
+  assert.equal(produits.find((a) => a.Id === "foret-bouchees")["Pièces par sachet"], 15);
   assert.ok(articles.some((a) => a.Id === "mp-farine" && a["Catégorie"] === "matiere"));
   assert.ok(articles.some((a) => a.Id === "emb-sacs" && a["Catégorie"] === "emballage"));
   assert.ok(articles.some((a) => a.Id === "mp-beurre" && a.Nom === "Beurre de tourage"));
   assert.ok(articles.some((a) => a.Id === "mp-beurre-plaquette" && a.Nom === "Beurre plaquette"));
-  assert.equal(articles.length, 8 + 20 + 2);
+  assert.equal(articles.length, 10 + 20 + 2);
   assert.deepEqual(
     env.onglet("Emplacements").map((e) => [e.Id, e["Compte pour le site"]]),
     [["marseille", "oui"], ["ferme", "non"], ["route", "non"]]
   );
 
   env.ctx.initialiserStock();
-  assert.equal(env.onglet("Articles").length, 30);
+  assert.equal(env.onglet("Articles").length, 32);
   assert.equal(env.stock(), ss);
-  assert.deepEqual(brut(env.dispo()), { lune: "bientot", cabosse: "bientot", grappe: "bientot", rose: "bientot", montagne: "bientot", foret: "bientot", noix: "bientot", goet: "bientot" });
+  assert.deepEqual(brut(env.dispo()), {
+    lune: "bientot", cabosse: "bientot", grappe: "bientot", rose: "bientot", montagne: "bientot", foret: "bientot", noix: "bientot", goet: "bientot",
+    "foret-bouchees": "bientot", "montagne-bouchees": "bientot",
+  });
+});
+
+test("nouveaux produits (bouchées) sur un classeur déjà rempli : ajoutés en fin d'onglet, stock et codes intacts", () => {
+  // Classeur créé avant les bouchées : on les retire du catalogue le temps de l'initialisation
+  const env = creerEnvironnement();
+  env.ctx.bouchees = vm.runInContext("CATALOGUE.splice(8)", env.ctx);
+  assert.deepEqual(Array.from(env.ctx.bouchees, (p) => p.id), ["foret-bouchees", "montagne-bouchees"]);
+  env.ctx.initialiserStock();
+  env.operation("production", { article: "lune", quantite: 4, fabrication: "2026-09-12" });
+  env.operation("production", { article: "foret", quantite: 3, fabrication: "2026-09-12" });
+  env.operation("envoi", { lignes: [{ article: "foret", quantite: 1 }] });
+  env.appeler("stock.catalogue", { articles: [{ id: "cabosse", codeLot: "9" }] }); // code changé par Jo
+  const avant = { articles: env.onglet("Articles"), lots: env.onglet("Lots"), mouvements: env.onglet("Mouvements") };
+
+  // Le script connaît maintenant les bouchées : on relance initialiserStock
+  vm.runInContext("CATALOGUE.push(...bouchees)", env.ctx);
+  env.ctx.initialiserStock();
+  const articles = env.onglet("Articles");
+  assert.deepEqual(articles.slice(0, avant.articles.length), avant.articles);
+  assert.deepEqual(env.onglet("Lots"), avant.lots);
+  assert.deepEqual(env.onglet("Mouvements"), avant.mouvements);
+  const ajoutes = articles.slice(avant.articles.length);
+  assert.deepEqual(ajoutes.map((a) => [a.Id, a.Nom, a["Catégorie"], a["Unité"], a["Conservation (mois)"]]), [
+    ["foret-bouchees", "Bouchées La Forêt", "produit", "sachet", 2],
+    ["montagne-bouchees", "Bouchées La Montagne", "produit", "sachet", 2],
+  ]);
+  // « 9 » est déjà pris par La Cabosse : premier code libre ; « 10 » est libre
+  assert.deepEqual(ajoutes.map((a) => a["Code lot"]), ["2", "10"]);
+  assert.equal(env.quantite("lune", "marseille"), 4);
+  assert.equal(env.quantite("foret", "marseille"), 2);
+  assert.equal(env.quantite("foret", "route"), 1);
+  assert.equal(env.quantite("foret-bouchees", "marseille"), 0);
+  assert.equal(env.dispo().foret, "disponible");
+  assert.equal(env.dispo()["foret-bouchees"], "bientot");
+
+  // Les bouchées se produisent, s'envoient à la ferme et se distinguent du friand du même nom
+  const prod = env.operation("production", { article: "foret-bouchees", quantite: 5, fabrication: "2026-12-01" });
+  assert.equal(prod.ok, true, prod.error);
+  assert.equal(env.onglet("Lots").find((l) => l.Article === "foret-bouchees")["DDM ou date limite"], "2027-02-01");
+  env.operation("envoi", { lignes: [{ article: "foret-bouchees", quantite: 2 }] });
+  assert.equal(env.quantite("foret-bouchees", "marseille"), 3);
+  assert.equal(env.quantite("foret-bouchees", "route"), 2);
+  assert.equal(env.quantite("foret", "marseille"), 2);
+});
+
+test("noms : « La Forêt » et « Bouchées La Forêt » ne se confondent pas (normaliser, reprise par nom)", () => {
+  const env = preparer();
+  const { normaliser } = env.regles;
+  assert.equal(normaliser("La Forêt"), "la foret");
+  assert.equal(normaliser("Bouchées La Forêt"), "bouchees la foret");
+  assert.notEqual(normaliser("La Forêt"), normaliser("Bouchées La Forêt"));
+  const csv = [
+    "Catégorie;Article;N° de lot;Fabrication / réception;DDM / date limite;Fournisseur;Emplacement;Quantité;Unité",
+    "Produits finis;La Forêt;60112260227;2026-12-01;2027-02-01;;Marseille;2;sachets",
+    "Produits finis;Bouchées La Forêt;90112260227;2026-12-01;2027-02-01;;Marseille;5;sachets",
+    "Produits finis;bouchees la foret;90112260227;2026-12-01;2027-02-01;;Ferme de la Goëttaz;1;sachet",
+  ].join("\r\n");
+  const r = env.appeler("stock.import", { csv });
+  assert.equal(r.ok, true, r.error);
+  assert.equal(env.quantite("foret", "marseille"), 2);
+  assert.equal(env.quantite("foret-bouchees", "marseille"), 5);
+  assert.equal(env.quantite("foret-bouchees", "ferme"), 1);
 });
 
 test("production : n° de lot et DDM calculés, la même production s'ajoute au lot existant", () => {
@@ -256,6 +325,75 @@ test("commande du site sans STOCK_ACTIF : fonctionne comme avant, sans ouvrir le
   assert.equal(commandes[0]["N° de commande"], "D-0001");
   assert.equal(commandes[0]["Total (€)"], 25);
   assert.equal(env.proprietes.get("DERNIER_NUMERO"), "1");
+});
+
+/** Commande du site, comme la fonction Netlify : livraison à Marseille un samedi à venir. */
+function commander(env, quantites) {
+  const samedi = new Date();
+  samedi.setHours(12, 0, 0, 0);
+  samedi.setDate(samedi.getDate() + 7 + ((6 - samedi.getDay() + 7) % 7));
+  const corps = {
+    secret: SECRET_COMMANDES,
+    website: "",
+    secteur: "marseille",
+    date: samedi.toISOString().slice(0, 10),
+    client: { prenom: "Test", nom: "Dedjo", tel: "06 00 00 00 00", email: "client@exemple.test" },
+    adresse: { ligne: "1 rue d'Exemple", codePostal: "13001", ville: "Marseille", manuelle: false },
+    message: "",
+    quantites,
+    cgvAcceptees: true,
+    cgvVersion: vm.runInContext("CGV_VERSIONS[CGV_VERSIONS.length - 1]", env.ctx),
+  };
+  return JSON.parse(env.ctx.doPost({ postData: { contents: JSON.stringify(corps) } }).getContent());
+}
+
+test("commande avec bouchées : comptées pour la livraison offerte, « 15 à 20 bouchées » dans l'e-mail", () => {
+  const env = creerEnvironnement();
+  const r = commander(env, { "foret-bouchees": 1, "montagne-bouchees": 2 });
+  assert.deepEqual(brut(r), { ok: true, id: "D-0001" });
+  const [commande] = env.commandes.getSheetByName("Commandes").objets();
+  assert.equal(commande["Frais de livraison (€)"], 0); // 3 sachets de bouchées : livraison offerte
+  assert.equal(commande["Total (€)"], 30);
+  assert.equal(commande["Bouchées La Forêt (sachets)"], 1);
+  assert.equal(commande["Bouchées La Montagne (sachets)"], 2);
+  assert.equal(commande["La Forêt (sachets)"], "");
+  const email = env.emails.find((e) => e.to === "client@exemple.test");
+  assert.match(email.body, /• 1 sachet Bouchées La Forêt \(15 à 20 bouchées\) : 10 €/);
+  assert.match(email.body, /• 2 sachets Bouchées La Montagne \(15 à 20 bouchées par sachet\) : 20 €/);
+  assert.match(email.htmlBody, /15 à 20 bouchées/);
+  assert.match(email.body, /30 min pour les feuilletés/);
+
+  // Deux sachets seulement : frais de livraison
+  const r2 = commander(env, { "foret-bouchees": 1, lune: 1 });
+  assert.equal(r2.ok, true, r2.error);
+  assert.equal(env.commandes.getSheetByName("Commandes").objets()[1]["Frais de livraison (€)"], 5);
+  assert.match(env.emails.filter((e) => e.to === "client@exemple.test").at(-1).body, /• 1 sachet La Lune \(6 pièces\) : 10 €/);
+});
+
+test("onglet « Commandes » d'avant les bouchées : leurs colonnes s'ajoutent en fin de ligne, rien ne se décale", () => {
+  const env = creerEnvironnement();
+  const entetes = Array.from(vm.runInContext("EN_TETES", env.ctx)); // tableau du script, recopié ici
+  assert.deepEqual(entetes.slice(-3), ["Version CGV", "Bouchées La Forêt (sachets)", "Bouchées La Montagne (sachets)"]);
+  // Onglet écrit par la version précédente du script, avec une commande
+  const anciens = entetes.slice(0, -2);
+  const feuille = env.commandes.insertSheet("Commandes");
+  feuille.appendRow(anciens);
+  const ancienne = anciens.map((e) => ({ "N° de commande": "D-0007", "La Forêt (sachets)": 2, "Total (€)": 25, "Livrée": "oui", "Version CGV": "'2026-10-12" })[e] ?? "");
+  feuille.appendRow(ancienne);
+  env.proprietes.set("DERNIER_NUMERO", "7");
+
+  const r = commander(env, { foret: 1, "foret-bouchees": 2 });
+  assert.deepEqual(brut(r), { ok: true, id: "D-0008" });
+  assert.deepEqual(feuille.getRange(1, 1, 1, entetes.length).getValues()[0], entetes);
+  const [avant, nouvelle] = feuille.objets();
+  assert.deepEqual(
+    [avant["N° de commande"], avant["La Forêt (sachets)"], avant["Total (€)"], avant["Livrée"], avant["Version CGV"], avant["Bouchées La Forêt (sachets)"]],
+    ["D-0007", 2, 25, "oui", "2026-10-12", ""]
+  );
+  assert.deepEqual(
+    [nouvelle["N° de commande"], nouvelle["La Forêt (sachets)"], nouvelle["Bouchées La Forêt (sachets)"], nouvelle["Total (€)"], nouvelle["E-mail envoyé"]],
+    ["D-0008", 1, 2, 30, "oui"]
+  );
 });
 
 test("réservations : refus si le stock manque, réservation, remise au client et annulation", () => {
@@ -770,7 +908,7 @@ test("mise à jour du classeur : onglets et colonne du lot 3 bis créés au prem
   assert.ok(ss.getSheetByName("Recettes") && ss.getSheetByName("Blocages"));
   assert.equal(articles.lire(1, 14, 1, 1)[0][0], "Conservation (jours)");
   assert.deepEqual(articles.lire(2, 1, 1, 13)[0], avant);
-  assert.equal(env.onglet("Articles").length, 30);
+  assert.equal(env.onglet("Articles").length, 32);
 });
 
 /* ===================================================================

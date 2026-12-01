@@ -1,7 +1,7 @@
 import { Link } from "react-router-dom";
 import PhotoProduit from "./PhotoProduit";
 import ProductTags, { StatutProduit, Tampons } from "./ProductTags";
-import { Product, StatutSite, eur } from "@/lib/catalog";
+import { Product, StatutSite, contenuSachet, eur, nomComplet } from "@/lib/catalog";
 import { ficheDe } from "@/lib/fiches";
 import { TAILLES_PHOTO, photosDe } from "@/lib/photos";
 import { trierParStatut } from "@/hooks/useDisponibilite";
@@ -13,6 +13,8 @@ interface CarteProduitProps {
   bordure: string;
   /** Pastille propre au site (« Classique »…), affichée seulement si le produit n'a pas de tampon. */
   badge?: string;
+  /** Phrase propre à la page, à la place de celle du catalogue (carte.phrase). */
+  phrase?: string;
   onAjouter: () => void;
   /** Ouvre la pop-up de détails : seule destination d'un produit sans fiche. */
   onDetails: () => void;
@@ -24,7 +26,7 @@ interface CarteProduitProps {
  * le lien du nom s'étend sur la carte, le bouton « + Panier » passe au-dessus.
  * Un produit « Bientôt disponible » a une carte plus compacte.
  */
-const CarteProduit = ({ product, statut, bordure, badge, onAjouter, onDetails }: CarteProduitProps) => {
+const CarteProduit = ({ product, statut, bordure, badge, phrase, onAjouter, onDetails }: CarteProduitProps) => {
   const fiche = ficheDe(product.id);
   const photo = photosDe(product.id)[0];
   const compacte = statut === "bientot";
@@ -73,10 +75,10 @@ const CarteProduit = ({ product, statut, bordure, badge, onAjouter, onDetails }:
         )}
       </div>
       <p className="text-sm font-bold text-muted-foreground mt-0.5">{product.carte.type}</p>
-      <p className={`text-foreground/80 leading-relaxed mt-2 ${compacte ? "text-sm" : ""}`}>{product.carte.phrase}</p>
+      <p className={`text-foreground/80 leading-relaxed mt-2 ${compacte ? "text-sm" : ""}`}>{phrase ?? product.carte.phrase}</p>
       <ProductTags product={product} className="mt-3" />
       <p className="text-sm font-bold text-foreground/70 mt-2">
-        {product.pieces} {product.unit} · {eur(product.price)}
+        {contenuSachet(product)} · {eur(product.price)}
       </p>
 
       <div className="mt-auto pt-4 flex">
@@ -84,7 +86,7 @@ const CarteProduit = ({ product, statut, bordure, badge, onAjouter, onDetails }:
           <button
             type="button"
             onClick={onAjouter}
-            aria-label={`Ajouter un sachet de ${product.name} au panier`}
+            aria-label={`Ajouter un sachet de ${nomComplet(product)} au panier`}
             className="relative z-10 min-h-11 ml-auto bg-primary text-primary-foreground hover:bg-primary/90 px-5 rounded-full font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
           >
             + Panier
@@ -103,6 +105,8 @@ interface GrilleProduitsProps {
   /** Classe de bordure de chaque produit, par id. */
   bordures: Record<string, string>;
   badges?: Record<string, string>;
+  /** Phrases propres à la page, par id (sinon celle du catalogue). */
+  phrases?: Record<string, string>;
   onAjouter: (product: Product) => void;
   onDetails: (product: Product) => void;
 }
@@ -111,7 +115,7 @@ interface GrilleProduitsProps {
  * Les cartes d'une gamme, triées selon la disponibilité du moment : les produits en vente
  * (ou épuisés) d'abord, puis les « Bientôt disponible » en cartes compactes.
  */
-export const GrilleProduits = ({ produits, statut, bordures, badges = {}, onAjouter, onDetails }: GrilleProduitsProps) => {
+export const GrilleProduits = ({ produits, statut, bordures, badges = {}, phrases = {}, onAjouter, onDetails }: GrilleProduitsProps) => {
   const tries = trierParStatut(produits, statut);
   const enVente = tries.filter((p) => statut(p.id) !== "bientot");
   const bientot = tries.filter((p) => statut(p.id) === "bientot");
@@ -122,6 +126,7 @@ export const GrilleProduits = ({ produits, statut, bordures, badges = {}, onAjou
       statut={statut(p.id)}
       bordure={bordures[p.id]}
       badge={badges[p.id]}
+      phrase={phrases[p.id]}
       onAjouter={() => onAjouter(p)}
       onDetails={() => onDetails(p)}
     />

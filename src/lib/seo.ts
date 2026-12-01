@@ -68,17 +68,22 @@ export function useMetaPage({ titre, description, indexer = true }: MetaPage) {
 /**
  * Pose un bloc de données structurées (JSON-LD) dans le <head> tant que la page est affichée ;
  * il est retiré quand on la quitte, et remplacé si les données changent (ex. disponibilité).
+ * Avec une liste, un bloc par élément (ex. un « Product » par bouchée).
  * Le bloc « Bakery » d'index.html n'est jamais touché.
  */
-export function useDonneesStructurees(donnees: Record<string, unknown>) {
+export function useDonneesStructurees(donnees: Record<string, unknown> | Record<string, unknown>[]) {
   const json = JSON.stringify(donnees);
 
   useEffect(() => {
-    const script = document.createElement("script");
-    script.type = "application/ld+json";
-    script.dataset.page = "oui"; // distingue ce bloc de celui d'index.html
-    script.textContent = json;
-    document.head.appendChild(script);
-    return () => script.remove();
+    const blocs: unknown[] = [JSON.parse(json)].flat();
+    const scripts = blocs.map((bloc) => {
+      const script = document.createElement("script");
+      script.type = "application/ld+json";
+      script.dataset.page = "oui"; // distingue ce bloc de celui d'index.html
+      script.textContent = JSON.stringify(bloc);
+      document.head.appendChild(script);
+      return script;
+    });
+    return () => scripts.forEach((script) => script.remove());
   }, [json]);
 }

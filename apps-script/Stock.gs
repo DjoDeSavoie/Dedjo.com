@@ -441,6 +441,26 @@ const StockRegles = (() => {
     return { articles: produits.concat(autres), emplacements: EMPLACEMENTS_INITIAUX.map((e) => Object.assign({}, e)) };
   }
 
+  /**
+   * Articles du catalogue initial absents du classeur (comparés par id), à ajouter en fin d'onglet :
+   * les lignes existantes ne bougent pas. Un produit ajouté au site après la création du classeur
+   * (les bouchées…) garde son code lot proposé s'il est libre, sinon prend le premier nombre libre :
+   * deux produits n'ont jamais le même code (le code est à confirmer par Jo dans Réglages).
+   */
+  function articlesManquants(existants, initiaux) {
+    const ids = new Set(existants.map((a) => a.id));
+    const codes = new Set(existants.map((a) => String(a.codeLot || "").trim()).filter(Boolean));
+    return initiaux
+      .filter((a) => !ids.has(a.id))
+      .map((a) => {
+        if (a.categorie !== "produit" || !a.codeLot) return a;
+        let code = a.codeLot;
+        for (let n = 1; codes.has(code); n++) code = String(n);
+        codes.add(code);
+        return code === a.codeLot ? a : Object.assign({}, a, { codeLot: code });
+      });
+  }
+
   /* ---------- Quantités calculées ---------- */
 
   /** Lit une quantité dans un double index (lot ou article → emplacement → quantité). */
@@ -2217,6 +2237,7 @@ const StockRegles = (() => {
     numeroLotProduit,
     numeroLotReception,
     catalogueInitial,
+    articlesManquants,
     indexer,
     ordreSortie,
     lireCsv,
@@ -2729,7 +2750,7 @@ const StockClasseur = (() => {
     const base = lireBase(ss, ["articles", "emplacements"]);
     const initial = StockRegles.catalogueInitial(CATALOGUE);
     ajouterLignes(ss, "Emplacements", initial.emplacements.filter((e) => !base.emplacements.some((x) => x.id === e.id)));
-    ajouterLignes(ss, "Articles", initial.articles.filter((a) => !base.articles.some((x) => x.id === a.id)));
+    ajouterLignes(ss, "Articles", StockRegles.articlesManquants(base.articles, initial.articles));
     SpreadsheetApp.flush();
     if (!id) props.setProperty("STOCK_SPREADSHEET_ID", ss.getId());
     nouvelleVersion();

@@ -8,13 +8,14 @@ import PageContenu, {
   SectionPage,
 } from "@/components/PageContenu";
 import { CUISSON } from "@/lib/catalog";
-import { CHEMIN_MARSEILLE, CHEMIN_SAVOIE, liensFiches } from "@/lib/fiches";
+import { CHEMIN_BOUCHEES, CHEMIN_MARSEILLE, CHEMIN_SAVOIE, liensFiches } from "@/lib/fiches";
 import { useMetaPage } from "@/lib/seo";
 
 /* Température et temps de cuisson : lus dans le catalogue (src/lib/catalog.ts, CUISSON). */
 const T = CUISSON.temperature;
 const MIN_VIENNOISERIES = CUISSON.minutes.viennoiseries;
 const MIN_FEUILLETES = CUISSON.minutes.feuilletes;
+const MIN_BOUCHEES = CUISSON.minutes.bouchees;
 /** Température la plus haute conseillée « selon ton four » : propre à ce guide, absente du catalogue. */
 const T_HAUTE = 190;
 
@@ -35,7 +36,7 @@ const FOUR = {
     "Pose les pièces sur une plaque recouverte de papier cuisson, bien espacées : elles gonflent.",
     "Facultatif : dore-les au pinceau avec un œuf battu, pour plus de brillant.",
     "Enfourne-les directement sorties du congélateur, sans décongeler.",
-    `Laisse cuire ${MIN_VIENNOISERIES} minutes pour les viennoiseries, ${MIN_FEUILLETES} minutes pour les feuilletés, jusqu'à ce qu'ils soient bien dorés.`,
+    `Laisse cuire ${MIN_VIENNOISERIES} minutes pour les viennoiseries, ${MIN_FEUILLETES} minutes pour les feuilletés, ${MIN_BOUCHEES} minutes pour les [bouchées apéritives](${CHEMIN_BOUCHEES}), jusqu'à ce qu'ils soient bien dorés.`,
     "Laisse tiédir 5 minutes : la garniture des feuilletés est brûlante à la sortie du four.",
   ],
 };
@@ -51,6 +52,7 @@ const RESUME = {
   lignes: [
     ["Viennoiseries (La Lune, La Cabosse…)", `${T} à ${T_HAUTE} °C`, `${MIN_VIENNOISERIES} minutes`],
     ["Feuilletés (La Montagne, La Forêt…)", `${T} à ${T_HAUTE} °C`, `${MIN_FEUILLETES} minutes`],
+    ["Bouchées apéritives", `${T} à ${T_HAUTE} °C`, `${MIN_BOUCHEES} minutes`],
   ],
   note: "Mêmes réglages au four (chaleur tournante) et à l'airfryer.",
 };
@@ -86,6 +88,7 @@ const QUESTIONS: { titre: string; liste: QuestionFrequente[] } = {
 /** Liens du bas de page : les fiches produits, puis Marseille et la Savoie (mêmes mots que dans le menu). */
 const LIENS = [
   ...liensFiches(),
+  { to: CHEMIN_BOUCHEES, label: "Bouchées apéritives" },
   { to: CHEMIN_MARSEILLE, label: "Marseille" },
   { to: CHEMIN_SAVOIE, label: "Savoie" },
 ];

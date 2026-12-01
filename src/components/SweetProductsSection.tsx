@@ -5,7 +5,7 @@ import ProductLabelModal from "./ProductLabelModal";
 import PreparationCuisson, { BoutonQuestion } from "./PreparationCuisson";
 import { GrilleProduits } from "./CarteProduit";
 import { useCart } from "@/context/CartContext";
-import { CUISSON, PRIX_SACHET, Product, VIENNOISERIES, eur } from "@/lib/catalog";
+import { CUISSON, PRIX_SACHET, Product, VIENNOISERIES, contenuSachet, eur } from "@/lib/catalog";
 import { useDisponibilite } from "@/hooks/useDisponibilite";
 import { BORDURE_PRODUIT } from "@/lib/bordures";
 
@@ -29,7 +29,7 @@ const SweetProductsSection = () => {
   const handleAdd = (p: Product) => {
     addVienno(p.id, 1);
     toast.success(`1 sachet de ${p.name} ajouté au panier`, {
-      description: `${p.pieces} ${p.unit} · ${eur(p.price)}`,
+      description: `${contenuSachet(p)} · ${eur(p.price)}`,
     });
   };
 

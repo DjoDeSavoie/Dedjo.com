@@ -1,14 +1,16 @@
 import { useState } from "react";
-import { Clock } from "lucide-react";
+import { Link } from "react-router-dom";
 import { toast } from "sonner";
 import ProductLabelModal from "./ProductLabelModal";
 import PreparationCuisson, { BoutonQuestion } from "./PreparationCuisson";
 import FeuilleteIllustration from "./FeuilleteIllustration";
 import { GrilleProduits } from "./CarteProduit";
 import { useCart } from "@/context/CartContext";
-import { FEUILLETES, Product, eur } from "@/lib/catalog";
+import { BOUCHEES, FEUILLETES, Product, contenuSachet, eur, nomComplet } from "@/lib/catalog";
 import { useDisponibilite } from "@/hooks/useDisponibilite";
 import { BORDURE_PRODUIT } from "@/lib/bordures";
+import { CHEMIN_BOUCHEES } from "@/lib/fiches";
+import { CLASSE_LIEN } from "./TexteRiche";
 
 
 const SaltyPastriesSection = () => {
@@ -19,14 +21,13 @@ const SaltyPastriesSection = () => {
 
   const handleAdd = (p: Product) => {
     addFriand(p.id, 1);
-    toast.success(`1 sachet de ${p.name} ajouté au panier`, { description: `${p.pieces} ${p.unit} · ${eur(p.price)}` });
+    toast.success(`1 sachet de ${nomComplet(p)} ajouté au panier`, { description: `${contenuSachet(p)} · ${eur(p.price)}` });
   };
 
   const sizes = [
     {
       name: "Bouchées apéritives",
-      description: "Vingt petites bouchées à partager debout, au coin du buffet, entre ceux qu'on aime. Parfaites pour que tout le monde s'y mette. Format : sachet de 20 bouchées.",
-      bientot: true,
+      description: "15 à 20 bouchées à partager, au coin du buffet ou à l'apéro. Format : sachet de 420 g.",
     },
     {
       name: "Le Friand",
@@ -71,6 +72,23 @@ const SaltyPastriesSection = () => {
           />
         </div>
 
+        {/* Bouchées apéritives : mêmes recettes que les friands, commandables à part */}
+        <div className="mb-12">
+          <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 mb-4">
+            <h3 className="font-display text-xl text-foreground">Bouchées apéritives</h3>
+            <Link to={CHEMIN_BOUCHEES} className={`inline-flex items-center min-h-11 text-sm ${CLASSE_LIEN}`}>
+              Tout savoir sur les bouchées
+            </Link>
+          </div>
+          <GrilleProduits
+            produits={BOUCHEES}
+            statut={statut}
+            bordures={BORDURE_PRODUIT}
+            onAjouter={handleAdd}
+            onDetails={handleDetails}
+          />
+        </div>
+
         {/* Préparation, comme sur l'étiquette */}
         <div className="mb-10">
           <PreparationCuisson variante="feuilletes" />
@@ -86,12 +104,6 @@ const SaltyPastriesSection = () => {
                 key={size.name}
                 className="relative bg-section-cream rounded-2xl p-6 shadow-soft"
               >
-                {size.bientot && (
-                  <span className="absolute -top-3.5 right-3 inline-flex items-center gap-1.5 whitespace-nowrap rounded-md border-[1.5px] border-solid border-[#185FA5]/60 bg-white px-2.5 py-1.5 text-xs font-bold uppercase tracking-[0.05em] leading-none text-[#185FA5] shadow-sm -rotate-2">
-                    <Clock className="w-3.5 h-3.5 flex-shrink-0" strokeWidth={2.25} aria-hidden="true" />
-                    Arrivent bientôt
-                  </span>
-                )}
                 <h4 className="font-display text-xl mb-2">{size.name}</h4>
                 <p className="text-muted-foreground">{size.description}</p>
               </div>

@@ -7,7 +7,8 @@ import { defilement } from "@/lib/utils";
 /* Photo de La Lune, détourée, posée directement sur le fond du site */
 const photoLune = photosDe("lune")[0];
 
-const Hero = () => {
+/** sousBandeau : un bandeau est déjà posé sous le menu fixe (Index.tsx), le haut de page en tient compte. */
+const Hero = ({ sousBandeau = false }: { sousBandeau?: boolean }) => {
   // Défilement doux vers les produits ; l'adresse (#…) reste un vrai lien
   const allerAuxProduits = (e: MouseEvent<HTMLAnchorElement>) => {
     const element = document.getElementById("products-overview");
@@ -17,7 +18,7 @@ const Hero = () => {
   };
 
   return (
-    <section id="hero" className="px-4 pt-28 pb-8 md:pb-12">
+    <section id="hero" className={`px-4 ${sousBandeau ? "pt-8 md:pt-10" : "pt-28"} pb-8 md:pb-12`}>
       <div className="container max-w-5xl grid gap-8 md:grid-cols-2 md:items-center">
         <div className="text-left motion-safe:animate-fade-in">
           <h1 className="font-brand text-5xl md:text-6xl leading-none text-brand-night">Dedjo</h1>

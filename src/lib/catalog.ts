@@ -32,6 +32,8 @@ export const DISPONIBILITE_SECOURS = {
   foret: true,
   noix: false,
   goet: false,
+  "foret-bouchees": true,
+  "montagne-bouchees": true,
 };
 
 export type ProductId = keyof typeof DISPONIBILITE_SECOURS;
@@ -82,12 +84,14 @@ export const MOYENS_PAIEMENT = "en espèces ou par virement";
 /* --- Cuisson : four préchauffé, produits directement sortis du congélateur, sans décongeler ---
    Même valeur partout : fiches produits, sections de l'accueil, et CUISSON dans
    apps-script/Code.gs (rappel de l'e-mail de récapitulatif), et étiquettes imprimées.
-   Les pages /marseille, /savoie, le guide de cuisson et les fiches lisent ces valeurs ; seules les
-   durées écrites en lettres (« Vingt minutes », « Trente minutes ») sont à corriger à la main,
-   dans src/lib/fiches.ts. */
+   Les pages /marseille, /savoie, /bouchees-aperitives, le guide de cuisson et les fiches lisent ces
+   valeurs ; seules les durées écrites en lettres (« Vingt minutes », « Trente minutes ») sont à
+   corriger à la main, dans src/lib/fiches.ts.
+   Bouchées : rangées dans la famille « feuilletés » du script, dont l'e-mail rappelle la durée des
+   feuilletés ; garder les deux durées égales, ou ajouter une famille au script. */
 export const CUISSON = {
   temperature: 180,
-  minutes: { viennoiseries: 20, feuilletes: 30 },
+  minutes: { viennoiseries: 20, feuilletes: 30, bouchees: 30 },
 };
 
 /* --- Exploitant du secteur alimentaire, affiché sur toutes les fiches produits (INCO) --- */
@@ -138,9 +142,11 @@ export interface Product {
   allergens?: string[];
   /** Labels qualité affichés sur les cartes produit. */
   labels?: string[];
-  /** Nombre de pièces dans un sachet. */
+  /** Nombre de pièces dans un sachet (calculs : planification, totaux). */
   pieces: number;
-  /** Unité affichée pour les pièces : « pièces », « friands »… */
+  /** Contenu du sachet quand il varie, ex. « 15 à 20 » : affiché partout à la place de `pieces`. */
+  piecesTexte?: string;
+  /** Unité affichée pour les pièces : « pièces », « friands », « bouchées »… */
   unit: string;
   /** Prix d'un sachet. */
   price: number;
@@ -300,13 +306,56 @@ export const VIENNOISERIES: Product[] = [
    =================================================================== */
 const PREPARATION_FEUILLETE = `Préchauffe ton four à **${CUISSON.temperature} °C**. Enfourne tes friands directement sortis du congélateur, sans décongeler : **${CUISSON.minutes.feuilletes} minutes**.`;
 
+/* --- Gammes partagées par le friand et les bouchées du même nom ---
+   Nom, pastille, labels, allergènes, ingrédients et traces sont écrits une seule fois ici :
+   une recette modifiée change à la fois le friand et ses bouchées (étiquettes comprises). */
+interface Gamme {
+  name: string;
+  emoji: string;
+  color: string;
+  labels?: string[];
+  allergens?: string[];
+  /** Ingrédients de l'étiquette, allergènes en gras entre **doubles astérisques**. */
+  ingredients: string;
+  traces?: string;
+}
+
+const GAMME_MONTAGNE: Gamme = {
+  name: "La Montagne",
+  emoji: "🏔️",
+  color: "#ffaa8c",
+  labels: ["Pour tenir l'hiver"],
+  ingredients:
+    "pâte feuilletée 63 % (**farine de blé** T45, **beurre**, eau, sel), reblochon AOP 17 % (**lait** cru de vache, sel, présure, ferments), lardons fumés 10 %, oignons 10 %.",
+  traces: "Peut contenir des traces de fruits à coque, œufs.",
+};
+
+const GAMME_FORET: Gamme = {
+  name: "La Forêt",
+  emoji: "🌲",
+  color: "#ffb84d",
+  labels: ["La cueillette en Savoie"],
+  ingredients:
+    "pâte feuilletée 48 % (**farine de blé**, eau, **beurre** 10 %, sel), champignons de Paris 22 %, mélange de fromages pour fondue savoyarde 15 % (fromages au **lait** cru : Emmental de Savoie IGP, fromage Cœur de Savoie, Abondance AOP, Beaufort AOP), béchamel 14 % (**lait**, **beurre**, **farine de blé**, sel, poivre).",
+  traces: "Peut contenir des traces de fruits à coque.",
+};
+
+/** Champs d'une carte produit tirés de la gamme. */
+const carteGamme = ({ name, emoji, color, labels, allergens }: Gamme) => ({
+  name,
+  emoji,
+  color,
+  ...(labels ? { labels } : {}),
+  ...(allergens ? { allergens } : {}),
+});
+
+/** Champs d'une étiquette tirés de la gamme. */
+const recetteGamme = ({ ingredients, traces }: Gamme) => ({ ingredients, ...(traces ? { traces } : {}) });
+
 export const FEUILLETES: Product[] = [
   {
     id: "montagne",
-    name: "La Montagne",
-    emoji: "🏔️",
-    color: "#ffaa8c",
-    labels: ["Pour tenir l'hiver"],
+    ...carteGamme(GAMME_MONTAGNE),
     pieces: 2,
     unit: "friands",
     price: PRIX_SACHET,
@@ -318,9 +367,7 @@ export const FEUILLETES: Product[] = [
       description: "Lardons, oignons et reblochon — un clin d'œil à la tartiflette.",
       preparation: PREPARATION_FEUILLETE,
       denomination: "Friand feuilleté pur beurre aux lardons, oignons et reblochon, cru, congelé",
-      ingredients:
-        "pâte feuilletée 63 % (**farine de blé** T45, **beurre**, eau, sel), reblochon AOP 17 % (**lait** cru de vache, sel, présure, ferments), lardons fumés 10 %, oignons 10 %.",
-      traces: "Peut contenir des traces de fruits à coque, œufs.",
+      ...recetteGamme(GAMME_MONTAGNE),
       quantite: "2 friands - 600 g",
       ddm: DDM_SACHET,
       conservation: CONSERVATION_SURGELE,
@@ -329,11 +376,7 @@ export const FEUILLETES: Product[] = [
   },
   {
     id: "foret",
-    name: "La Forêt",
-    emoji: "🌲",
-    color: "#ffb84d",
-    allergens: ["Œufs"],
-    labels: ["La cueillette en Savoie"],
+    ...carteGamme(GAMME_FORET),
     pieces: 2,
     unit: "friands",
     price: PRIX_SACHET,
@@ -345,9 +388,7 @@ export const FEUILLETES: Product[] = [
       description: "Champignons de Paris, béchamel douce et fromages à fondue savoyarde.",
       preparation: PREPARATION_FEUILLETE,
       denomination: "Friands feuilletés pur beurre, crus et congelés, garnis de béchamel, champignons et fromage à fondue",
-      ingredients:
-        "pâte feuilletée 50 % (**farine de blé**, eau, **beurre** 10 %, sel), champignons de Paris 23 %, béchamel 15 % (**lait**, **beurre**, **farine de blé**, sel, poivre), mélange de fromages pour fondue savoyarde 12 % (fromages au **lait** cru ou thermisé : Meule du Châtelard, Meule de Savoie, Abondance, Beaufort ; fécule de pomme de terre ; conservateur : lysozyme d’**œuf**).",
-      traces: "Peut contenir des traces de fruits à coque.",
+      ...recetteGamme(GAMME_FORET),
       quantite: "2 friands - 400 g",
       ddm: DDM_SACHET,
       conservation: CONSERVATION_SURGELE,
@@ -407,7 +448,70 @@ export const FEUILLETES: Product[] = [
   },
 ];
 
-export const ALL_PRODUCTS: Product[] = [...VIENNOISERIES, ...FEUILLETES];
+/* ===================================================================
+   BOUCHÉES APÉRITIVES — sachet de 15 à 20 bouchées de la même gamme
+   Même recette que le friand du même nom (gammes ci-dessus) ; produits à part dans le panier,
+   le stock et le script (« Bouchées La Forêt », « Bouchées La Montagne »).
+   =================================================================== */
+const PREPARATION_BOUCHEES = `Préchauffe ton four à **${CUISSON.temperature} °C**. Enfourne tes bouchées directement sorties du congélateur, sans décongeler : **${CUISSON.minutes.bouchees} minutes**.`;
+
+/** Contenu d'un sachet de bouchées, lu aussi par la page /bouchees-aperitives. */
+export const SACHET_BOUCHEES = { pieces: "15 à 20", poids: "420 g" };
+const QUANTITE_BOUCHEES = `${SACHET_BOUCHEES.pieces} bouchées - ${SACHET_BOUCHEES.poids}`;
+
+export const BOUCHEES: Product[] = [
+  {
+    id: "foret-bouchees",
+    ...carteGamme(GAMME_FORET),
+    type: "Bouchées champignons et fromages",
+    pieces: 15,
+    piecesTexte: SACHET_BOUCHEES.pieces,
+    unit: "bouchées",
+    price: PRIX_SACHET,
+    carte: {
+      type: "Bouchées champignons et fromages",
+      phrase: "Le goût d'une fondue, en deux bouchées.",
+    },
+    label: {
+      description: "Champignons de Paris, fromages à fondue savoyarde et béchamel, en bouchées pour l'apéritif.",
+      preparation: PREPARATION_BOUCHEES,
+      denomination: "Bouchées feuilletées pur beurre, crues et congelées, garnies de champignons, fromage à fondue et béchamel",
+      ...recetteGamme(GAMME_FORET),
+      quantite: QUANTITE_BOUCHEES,
+      ddm: DDM_SACHET,
+      conservation: CONSERVATION_SURGELE,
+      exploitant: EXPLOITANT,
+    },
+  },
+  {
+    id: "montagne-bouchees",
+    ...carteGamme(GAMME_MONTAGNE),
+    type: "Bouchées reblochon, lardons, oignons",
+    pieces: 15,
+    piecesTexte: SACHET_BOUCHEES.pieces,
+    unit: "bouchées",
+    price: PRIX_SACHET,
+    carte: {
+      type: "Bouchées reblochon, lardons, oignons",
+      phrase: "La tartiflette, version apéro.",
+    },
+    label: {
+      description: "Reblochon AOP, lardons et oignons, en bouchées pour l'apéritif.",
+      preparation: PREPARATION_BOUCHEES,
+      denomination: "Bouchées feuilletées pur beurre aux lardons, oignons et reblochon, crues et congelées",
+      ...recetteGamme(GAMME_MONTAGNE),
+      quantite: QUANTITE_BOUCHEES,
+      ddm: DDM_SACHET,
+      conservation: CONSERVATION_SURGELE,
+      exploitant: EXPLOITANT,
+    },
+  },
+];
+
+export const ALL_PRODUCTS: Product[] = [...VIENNOISERIES, ...FEUILLETES, ...BOUCHEES];
+
+/** Vrai pour un sachet de bouchées apéritives. */
+export const estBouchee = (id: string): boolean => BOUCHEES.some((p) => p.id === id);
 
 /* ===================================================================
    HELPERS TARIFS & FORMAT
@@ -416,6 +520,18 @@ export const eur = (n: number): string =>
   Number.isInteger(n) ? n + " €" : n.toFixed(2).replace(".", ",") + " €";
 
 export const pluralize = (n: number, one: string, many: string) => `${n} ${n > 1 ? many : one}`;
+
+/** Contenu d'un sachet : « 6 pièces », « 15 à 20 bouchées » (piecesTexte l'emporte sur pieces). */
+export const contenuSachet = (p: Product): string => `${p.piecesTexte ?? p.pieces} ${p.unit}`;
+
+/** Contenu de plusieurs sachets : « 12 pièces » ; « 15 à 20 bouchées par sachet » quand il varie. */
+export const contenuSachets = (p: Product, sachets: number): string =>
+  p.piecesTexte
+    ? `${contenuSachet(p)}${sachets > 1 ? " par sachet" : ""}`
+    : `${sachets * p.pieces} ${p.unit}`;
+
+/** Nom sans ambiguïté là où friands et bouchées se côtoient (panier, messages) : « Bouchées La Forêt ». */
+export const nomComplet = (p: Product): string => (estBouchee(p.id) ? `Bouchées ${p.name}` : p.name);
 
 /** Nombre total de sachets pour une gamme. */
 export const countSachets = (counts: Record<string, number>): number =>

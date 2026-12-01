@@ -3,6 +3,7 @@
    Prend les photos de photos-originales/ (hors du dépôt) et prépare les
    fichiers du site dans src/assets/produits/ :
      {id}-{n}.jpg|jpeg|png  →  {id}-{n}-600.webp et {id}-{n}-1200.webp
+     (id du catalogue, tiret compris : foret-bouchees-1.jpg)
    n° 1 = photo de la carte, n° 2 et suivants = photos de la pop-up.
 
    Orientation corrigée, recadrage 4:3 centré, WebP qualité 78 (baissée
@@ -41,7 +42,8 @@ function verifier(fichiers) {
       );
       continue;
     }
-    const m = /^([a-z]+)-(\d+)\.(jpe?g|png)$/i.exec(fichier);
+    // Id avec ou sans tiret : « lune-1.jpg », « foret-bouchees-1.jpg »
+    const m = /^([a-z]+(?:-[a-z]+)*)-(\d+)\.(jpe?g|png)$/i.exec(fichier);
     if (!m) {
       refus.push(`${fichier} : nom attendu {id}-{n}.jpg, .jpeg ou .png (ex. lune-1.jpg).`);
       continue;
