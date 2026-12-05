@@ -208,6 +208,20 @@ test("relais : les actions de traçabilité (lot 3 bis) et de production (lot 6)
   }
 });
 
+test("relais : les actions de saisie directe (lot 7) passent la liste blanche, et toujours 401 sans cookie", async () => {
+  for (const action of ["stock.valeur", "stock.ferme"]) {
+    const script = fauxScript({ ok: true });
+    const res = await atelier({ action, idOperation: "op-essai-0007" }, { script });
+    assert.equal(res.status, 200, action);
+    assert.equal(script.appels[0].corps.action, action);
+    assert.equal(script.appels[0].corps.secret, ENV.STOCK_SHARED_SECRET);
+
+    const sansCookie = fauxScript({ ok: true });
+    assert.equal((await atelier({ action }, { cookie: null, script: sansCookie })).status, 401, action);
+    assert.equal(sansCookie.appels.length, 0);
+  }
+});
+
 test("relais : le secret du stock et l'action viennent du serveur, la réponse du script est renvoyée", async () => {
   const script = fauxScript({ ok: true, message: "Production enregistrée · lot 11209260127" });
   const res = await atelier({ action: "stock.operation", type: "production", article: "lune", quantite: 6, secret: "tentative", idOperation: "op-essai-0001" }, { script });

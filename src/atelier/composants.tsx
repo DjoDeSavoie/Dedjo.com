@@ -119,6 +119,7 @@ export function PasAPas({
   entier,
   max,
   grand = false,
+  compact = false,
   libelle,
 }: {
   id?: string;
@@ -127,6 +128,8 @@ export function PasAPas({
   entier: boolean;
   max?: number;
   grand?: boolean;
+  /** Lot 7 : champ étroit (deux pas à pas côte à côte à 360 px), boutons toujours de 44 px. */
+  compact?: boolean;
   libelle?: string;
 }) {
   const changer = (pas: number) => {
@@ -150,7 +153,7 @@ export function PasAPas({
         placeholder="0"
         value={valeur}
         onChange={(e) => onChange(e.target.value.replace(/[^\d.,]/g, ""))}
-        className={`h-11 border-0 bg-transparent text-center tabular-nums focus:outline-none ${grand ? "w-24 text-[19px] font-bold" : "w-16 text-base"}`}
+        className={`h-11 border-0 bg-transparent text-center tabular-nums focus:outline-none ${grand ? "w-24 text-[19px] font-bold" : compact ? "w-11 text-base font-bold" : "w-16 text-base"}`}
       />
       <button type="button" className={bouton} aria-label="Plus" onClick={() => changer(1)}>
         +

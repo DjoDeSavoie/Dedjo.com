@@ -69,6 +69,9 @@ export const ACTIONS_ATELIER = [
   "stock.production",
   "stock.production.reglages",
   "stock.production.plan",
+  // Lot 7 : saisie directe (valeurs de stock de Marseille et de la ferme)
+  "stock.valeur",
+  "stock.ferme",
 ];
 const STATUTS = ["disponible", "victime", "bientot"];
 

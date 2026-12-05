@@ -24,31 +24,51 @@ export const UNITES: [string, string][] = [
   ["unité", "unité"],
 ];
 
-export const MOTIFS_SORTIE = ["Vente", "Dégustation / offert", "Utilisé en production", "Perte", "Retour fournisseur", "Autre"];
+/** Sorties d'un lot précis (fiche lot). « Vente » reste dans le script pour l'historique et l'import. */
+export const MOTIFS_SORTIE = ["Vente directe", "Dégustation / offert", "Utilisé en production", "Perte", "Retour fournisseur", "Autre"];
+/** Lot 7 : baisse du stock de Marseille saisie par valeur (apps-script/Stock.gs, MOTIFS_BAISSE). */
+export const MOTIFS_BAISSE = ["Vente directe", "Dégustation / offert", "Perte"];
 /** Sorties possibles pour un lot bloqué (apps-script/Stock.gs, MOTIFS_LOT_BLOQUE). */
 export const MOTIFS_LOT_BLOQUE = ["Perte", "Retour fournisseur"];
 /** Sorties possibles pour une préparation : sa consommation se saisit dans une production. */
 export const MOTIFS_PREPARATION = ["Perte", "Autre"];
 export const MOTIFS_BLOCAGE = ["Rappel fournisseur", "Doute qualité", "Date dépassée", "Autre"];
 
-/** Genres d'opération du journal (apps-script/Stock.gs, genreOperation). */
+/** Genres d'opération du journal (apps-script/Stock.gs, genreOperation). Les anciens restent pour l'historique. */
 export const GENRES: Record<string, string> = {
   production: "Production",
-  reception: "Réception",
+  livraison: "Livraison à la ferme",
+  ferme: "Ventes à la ferme",
+  encaissement: "Encaissement ferme",
+  commande: "Commande",
   sortie: "Sortie",
+  correction: "Correction",
+  // Avant le lot 7
+  reception: "Réception",
   envoi: "Envoi",
   transfert: "Transfert",
   inventaire: "Inventaire",
   reprise: "Reprise",
   passage: "Passage",
-  commande: "Commande",
 };
+
+/** Filtres du journal (apps-script/Stock.gs, FILTRES_JOURNAL). */
+export const FILTRES_JOURNAL: [string, string][] = [
+  ["productions", "Productions"],
+  ["livraisons", "Livraisons"],
+  ["ventes", "Ventes"],
+  ["pertes", "Pertes et corrections"],
+  ["caisse", "Caisse"],
+];
+
+/** Emplacements affichés (lot 7) : Marseille et la ferme. Les autres apparaissent dans « À ranger ». */
+export const EMPLACEMENTS_AFFICHES = ["marseille", "ferme"];
 
 /* ---------- Nombres et unités ---------- */
 
 const NF = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 3 });
 export const nombre = (n: number) => NF.format(arrondi(n || 0));
-export const signe = (n: number) => `${n > 0 ? "+" : "−"}${nombre(Math.abs(n))}`;
+export const signe = (n: number) => `${n > 0 ? "+" : n < 0 ? "−" : ""}${nombre(Math.abs(n))}`;
 
 const UNITES_ENTIERES = ["sachet", "pièce", "unité"];
 export const uniteEntiere = (a?: Article) => !!a && UNITES_ENTIERES.includes(a.unite);
@@ -76,14 +96,12 @@ export function euros(n: number): string {
   const texte = Number.isInteger(arrondiCentimes) ? EUROS.format(Math.abs(arrondiCentimes)) : Math.abs(arrondiCentimes).toFixed(2).replace(".", ",");
   return `${arrondiCentimes < 0 ? "−" : ""}${texte} €`;
 }
-/** Écart signé : « +5 € », « −10 € », « 0 € ». */
-export const euroSigne = (n: number) => (n > 0.004 ? `+${euros(n)}` : euros(n));
-/** Couleur d'un écart de caisse : nul en vert, manque en rouge, surplus en orange, vide à compléter. */
-export function teinteEcart(ecart: number | null): "ok" | "bad" | "warn" | "mute" {
-  if (ecart === null) return "mute";
-  if (Math.abs(ecart) < 0.005) return "ok";
-  return ecart < 0 ? "bad" : "warn";
+/** Solde de la caisse de la ferme (lot 7) : « Reste à percevoir : X € », « Encaissé en plus : X € » ou « À jour ». */
+export function texteSolde(solde: number): string {
+  if (Math.abs(solde) < 0.005) return "À jour";
+  return solde > 0 ? `Reste à percevoir : ${euros(solde)}` : `Encaissé en plus : ${euros(-solde)}`;
 }
+export const teinteSolde = (solde: number): "ok" | "warn" | "info" => (Math.abs(solde) < 0.005 ? "ok" : solde > 0 ? "warn" : "info");
 
 /* ---------- Dates ---------- */
 
@@ -207,22 +225,24 @@ export function seuil(a: Article, emplacement: string): number {
   return 0;
 }
 
-/** Alertes de la vue Stock : articles sous le seuil, et lots à DDM proche ou dépassée. */
-export function alertes(etat: Etat, filtre: Filtre) {
-  const lieux = filtre === "tout" ? ["marseille", "ferme"] : [filtre];
-  const sousSeuil = new Set<string>();
+/**
+ * Alertes de la vue Stock, produits finis seulement (lot 7) : sous le seuil de Marseille ou de la
+ * ferme (`sousSeuil` : produit → emplacements), et lots à DDM proche ou dépassée.
+ */
+export function alertes(etat: Etat) {
+  const sousSeuil = new Map<string, string[]>();
   etat.articles.forEach((a) => {
-    if (!a.actif) return;
-    lieux.forEach((l) => {
+    if (!a.actif || a.categorie !== "produit") return;
+    EMPLACEMENTS_AFFICHES.forEach((l) => {
       const s = seuil(a, l);
-      if (s > 0 && stockArticle(etat, a.id, l) < s) sousSeuil.add(a.id);
+      if (s > 0 && stockArticle(etat, a.id, l) < s) sousSeuil.set(a.id, (sousSeuil.get(a.id) || []).concat(l));
     });
   });
   const ddm = new Map<string, Alerte>();
   let depassees = 0;
   let proches = 0;
   etat.lots.forEach((l) => {
-    if (qteLot(l, filtre) <= EPS) return;
+    if (l.categorie !== "produit" || EMPLACEMENTS_AFFICHES.every((e) => (l.quantites[e] || 0) <= EPS)) return;
     const e = etatDdm(l);
     if (!e) return;
     if (e.k === "bad") depassees++;
@@ -281,6 +301,29 @@ export function numeroLotPreparation(etat: Etat, a: Article, fabrication: string
   });
   const [an, m, j] = fabrication.split("-");
   return `${(a.codeLot || "P").trim()}${j}${m}${an.slice(2)}-${rang + 1}`;
+}
+
+/**
+ * Lot 7 : matières premières et emballages d'un produit, tirés de sa recette ; les préparations
+ * sont dépliées sur leurs propres matières, les quantités ignorées. Sans recette : liste vide.
+ */
+export function matieresDeRecette(etat: Etat, article: string): string[] {
+  const vus: string[] = [];
+  const parcourir = (id: string, chemin: string[]) => {
+    const recette = etat.recettes[id];
+    if (!recette || chemin.length > 6) return;
+    recette.composants.forEach((c) => {
+      const a = etat.articles.find((x) => x.id === c.article);
+      if (!a) return;
+      if (a.categorie === "preparation") {
+        if (!chemin.includes(a.id)) parcourir(a.id, chemin.concat(a.id));
+      } else if ((a.categorie === "matiere" || a.categorie === "emballage") && !vus.includes(a.id)) {
+        vus.push(a.id);
+      }
+    });
+  };
+  parcourir(article, [article]);
+  return vus;
 }
 
 /* ---------- Divers ---------- */

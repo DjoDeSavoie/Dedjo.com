@@ -604,7 +604,7 @@ Le script crée seul, au premier appel après sa mise à jour, l'onglet `Product
 
 ### Arrivée à la ferme, et deux beurres
 
-- **Arrivée à la ferme** (site seulement, le script ne change pas) : un envoi fait baisser Marseille tout de suite et met les sachets « En route ». Quand ils sont arrivés, onglet Ferme › **Valider l'arrivée à la ferme** : les quantités en route sont pré-remplies (corrige-les si tout n'est pas arrivé, le reste reste en route), puis elles passent dans le congélateur de la ferme, n° de lot conservés. C'est un transfert « En route » → « Ferme » noté « Arrivée à la ferme » dans le journal. Au passage suivant, ces sachets font partie du stock attendu : compte-les avec le reste et ne les ajoute pas une seconde fois.
+- **Arrivée à la ferme** (remplacée au lot 7 par la case Ferme et la carte « À ranger » ; site seulement, le script ne change pas) : un envoi fait baisser Marseille tout de suite et met les sachets « En route ». Quand ils sont arrivés, onglet Ferme › **Valider l'arrivée à la ferme** : les quantités en route sont pré-remplies (corrige-les si tout n'est pas arrivé, le reste reste en route), puis elles passent dans le congélateur de la ferme, n° de lot conservés. C'est un transfert « En route » → « Ferme » noté « Arrivée à la ferme » dans le journal. Au passage suivant, ces sachets font partie du stock attendu : compte-les avec le reste et ne les ajoute pas une seconde fois.
 - **Beurre de tourage et beurre plaquette** : le catalogue initial de `Stock.gs` a maintenant deux beurres, `mp-beurre` « Beurre de tourage » et `mp-beurre-plaquette` « Beurre plaquette ». Cela ne sert qu'à un classeur neuf : **rien à redéployer** pour ton classeur actuel, fais-le dans l'Atelier.
   1. Réglages › Articles › **Beurre** › Modifier : renomme-le « Beurre de tourage » (ses lots et les recettes qui l'utilisent suivent).
   2. Réglages › Articles › **Nouvel article** : matière première « Beurre plaquette », en kg (son identifiant sera `mp-beurre-plaquette`, le même que le catalogue initial : pas de doublon si tu relances un jour `initialiserStock`).
@@ -625,6 +625,37 @@ Avec `STOCK_ACTIF` à `oui`, une bouchée reste « Bientôt disponible » sur le
 
 La planification de production (onglet Production) ne propose pas encore les bouchées : elles n'ont ni famille ni rendement dans `src/atelier/production.ts` et les réglages de production.
 
+### Lot 7 : stock en saisie directe
+
+Le stock se tient comme on le dit à voix haute : « à Marseille il y a 16 Lune », « à la ferme il en reste 4 ». L'Atelier calcule les mouvements, avec leurs n° de lot, et rien ne s'efface.
+
+- **Onglet Stock** : une carte « Produits » avec deux cases chiffrées par produit, **Marseille** et **Ferme**, leurs totaux en en-tête, le bouton **Passage à la ferme**, puis la ligne **Caisse de la ferme** et son solde. Les matières et les emballages n'y sont plus : on ne tient plus leurs quantités. La barre du bas n'a plus que Stock, Commandes et Journal.
+- **Case Marseille** : « Nouveau stock », pré-rempli. Une **hausse** est une nouvelle production (fabrication, DDM, n° proposé, et les **n° de lot des matières** tapés à la main, liste tirée de la recette) ou une correction de compte. Une **baisse** est une vente directe, une dégustation, une perte ou une correction ; elle sort la DDM la plus proche d'abord. Les commandes du site se retirent toutes seules.
+- **Case Ferme** : « Il en reste » et « Livrés ». Une livraison passe de Marseille à la ferme, n° de lot conservés. La baisse est vendue, sauf les sachets « perdus » ou une **erreur de compte**. **Passage à la ferme** fait tous les produits d'un coup, avec l'encaissé facultatif et un récapitulatif avant de valider.
+- **Caisse de la ferme** : solde = ventes constatées − encaissements, **depuis le début** (anciens passages compris) : « Reste à percevoir », « À jour » ou « Trop perçu ». **Saisir un encaissement** l'ajuste sans toucher au stock. L'export CSV donne la caisse et le détail par produit.
+- **Commandes du site** (avec `STOCK_ACTIF`) : les sachets sortent de Marseille **dès la commande**, sous l'opération `cmd-D-xxxx`, statut `sortie` dans l'onglet `Reservations`. Onglet Commandes › **À livrer** : **Livrée** coche « Livrée » sans toucher au stock ; **Annulée** remet les sachets sur leurs lots. Les commandes passées avant le lot 7 (« Ancienne : rien n'est encore sorti ») se livrent ou s'annulent comme avant.
+- **À ranger** : s'il reste des sachets « En route », une carte les fait arriver à la ferme ou revenir à Marseille.
+- **Journal** : filtres Tout, Productions, Livraisons, Ventes (commandes, ferme, ventes directes), Pertes et corrections, Caisse ; chaque entrée montre ses n° de lot, les matières d'une production, l'état d'une commande.
+- **Planification** (lot 6) : « Enregistrer la production » ouvre la case Marseille du produit en production, pré-remplie avec le stock actuel plus les sachets prévus.
+
+Les n° de lot des matières tapés à la production deviennent des lots à quantité 0, liés au lot produit : le rappel les retrouve. Ils ne vont jamais dans les journaux d'exécution, et les montants de la caisse n'apparaissent que dans l'Atelier, jamais dans `stock.dispo`.
+
+#### Mettre en service le lot 7
+
+1. **Le script d'abord** : recolle **tout** `apps-script/Stock.gs` dans l'éditeur, 💾 Enregistrer, puis **Déployer > Gérer les déploiements > ✏️ > Version : Nouvelle version > Déployer**. `Code.gs` ne change pas. La colonne `corrige` de l'onglet `PassagesDetail` se crée seule au premier appel.
+2. **Puis le site, tout de suite après** : fusion de la branche dans `main` et déploiement Netlify. Entre les deux, l'ancien onglet Commandes ne montrerait pas les nouvelles commandes `sortie`, et les cases du stock répondraient « Action inconnue. ».
+3. **Mise en route dans l'Atelier** :
+   - s'il reste des sachets « En route », range-les avec la carte **À ranger** ;
+   - livre ou annule les anciennes réservations ouvertes, comme avant ;
+   - vérifie le solde de la **Caisse de la ferme** : il reprend tous les passages déjà saisis ; un encaissement oublié se saisit avec **Saisir un encaissement**, une saisie fausse s'annule dans le journal ;
+   - vérifie une production avec deux matières tapées, puis le rappel sur l'une d'elles.
+
+#### Vérifier le lot 7
+
+1. Onglet Stock : les deux colonnes Marseille et Ferme, leurs totaux, la ligne Caisse de la ferme. Touche une case Marseille, monte la valeur de 1 en « Correction de compte », enregistre : le journal affiche « Correction de compte », et l'annuler remet la valeur.
+2. Sur ton ordinateur, l'acceptation complète avec des données inventées : `npm run atelier:local -- --saisie-directe` (congélateurs vides, `STOCK_ACTIF` à « oui », une recette de Lune inventée), puis déroule le § 9 de `docs/atelier/LOT-7-saisie-directe.md` sur `http://localhost:8888/atelier` (commande du site : `http://localhost:8888/commande`).
+3. Tests : `npm run test:atelier` et `npm run test:planification`, chacun doit finir par `# fail 0`.
+
 ### Les propriétés du stock
 
 | Propriété | Valeur |
@@ -641,6 +672,8 @@ La planification de production (onglet Production) ne propose pas encore les bou
 - **N° de lot d'un produit fini** : code lot + date de fabrication `JJMMAA` + mois et année de DDM `MMAA`. La Lune fabriquée le 12/09/2026, DDM le 12/01/2027 : `11209260127`. Une production au même n° s'ajoute au lot existant.
 - **N° de lot d'une réception** : celui du fournisseur, sinon `R` + `JJMMAA` + `-` + 3 lettres de l'article (`R150926-FAR`).
 - **Ordre de sortie** : toujours le lot dont la DDM est la plus proche, puis la fabrication la plus ancienne.
+- **Saisie directe** (lot 7) : la nouvelle valeur d'une case devient des mouvements datés, par lot. Si le stock a changé pendant que la feuille était ouverte (commande du site, autre appareil), la saisie est refusée plutôt que mal calculée.
+- **Commandes du site** (lot 7, avec `STOCK_ACTIF`) : les sachets sortent de Marseille dès la commande ; « Livrée » ne touche plus au stock, « Annulée » les remet sur leurs lots.
 - **Écritures sûres** : sous le même verrou que les commandes. Une saisie qui rendrait un lot négatif est refusée en entier. Une saisie envoyée deux fois (réseau coupé à la ferme, double appui) n'est enregistrée qu'une fois.
 - **Statuts du site**, calculés sur Marseille seulement : `disponible` (au moins 1 sachet hors réservations et réserve hors site), `victime` (plus rien, mais déjà entré en stock à Marseille), `bientot` (jamais en stock). La réponse publique ne contient que ces statuts.
 
@@ -651,15 +684,17 @@ Toutes passent par `doPost` avec `{ action, secret, … }` ; les écritures port
 | Action | Rôle |
 |---|---|
 | `stock.dispo` | statuts du site par produit, et `actif` (valeur de `STOCK_ACTIF`) |
-| `stock.etat` | catalogue, emplacements, lots et quantités, réservations ouvertes, 300 derniers mouvements groupés par opération, passages |
-| `stock.operation` | `type` : `production`, `reception`, `sortie`, `envoi` (Marseille vers « En route »), `transfert`, `inventaire` |
-| `stock.passage` | passage à la ferme ; avec `apercu: true`, renvoie le récapitulatif sans rien écrire |
-| `stock.encaissement` | compléter ou corriger l'encaissé d'un passage |
-| `stock.commande` | `decision` : `remise` (sortie du stock, « Livrée » cochée) ou `annulee` (sachets libérés) |
+| `stock.etat` | catalogue, emplacements, lots et quantités, commandes à livrer (`sortie` avec leurs lots, ou `ouverte`), 300 derniers mouvements groupés par opération, passages et solde progressif, `caisse`, n° de lot connus des matières |
+| `stock.operation` | `type` : `production`, `reception`, `sortie`, `envoi` (Marseille vers « En route »), `transfert` (livraison d'un lot, « À ranger »), `inventaire` |
+| `stock.valeur` | lot 7 : `{ article, attendu, valeur, nature }` à Marseille ; hausse `production` (fabrication, DDM, n° de lot, `matieres` : n° tapés) ou `correction` ; baisse avec pour `nature` un motif de sortie (vente directe, dégustation, perte) ou `correction` |
+| `stock.ferme` | lot 7 : `{ produits: { id: { attendu, reste, livres, perdus, erreurCompte } }, encaisse }` ; livraisons, ventes, pertes et corrections en une opération ; avec `apercu: true`, le récapitulatif sans rien écrire |
+| `stock.passage` | passage à la ferme d'avant le lot 7 (toujours accepté, plus utilisé par l'Atelier) |
+| `stock.encaissement` | compléter l'encaissé d'une mise à jour ; sans `passage`, encaissement seul (lot 7) |
+| `stock.commande` | `decision` : `remise` (« Livrée » cochée ; ancienne commande : sortie du stock) ou `annulee` (sachets remis sur leurs lots, ou libérés) |
 | `stock.annuler` | annuler une opération du journal |
 | `stock.catalogue` | articles (dont la réserve hors site) et emplacements |
 | `stock.lot` | fiche d'un lot : historique, arbre amont, aval transitif, blocage, lots à proposer au blocage |
-| `stock.journal` | journal par page, avec `recherche` et `genre` |
+| `stock.journal` | journal par page, avec `recherche`, et `filtre` (lot 7 : `productions`, `livraisons`, `ventes`, `pertes`, `caisse`) ou `genre` |
 | `stock.import` | reprise du CSV « Stock par lot » exporté par la maquette |
 | `stock.recette` | lot 3 bis : `{ article, rendement, composants: [{ article, quantite }] }` ; l'ancienne recette est close, jamais effacée |
 | `stock.blocage` | lot 3 bis : `{ lots, decision: "bloque" \| "leve", motif, note }` (bloquer : motif obligatoire ; lever : note obligatoire) |
@@ -693,11 +728,15 @@ Toutes passent par `doPost` avec `{ action, secret, … }` ; les écritures port
 | « Le passage doit être daté après le dernier… » | Date d'un passage antérieure au dernier passage : l'attendu est le stock actuel, le rapprochement serait faux | Dater après le dernier passage ; si c'est le dernier qui est faux, l'annuler et le ressaisir |
 | « Date et heure invalides. » | Date du passage à plus de 10 minutes dans le futur, ou à plus de 400 jours | Corriger la date et l'heure (heure du téléphone comprise) |
 | « compte supérieur au stock attendu, vérifie le passage précédent » | Un ajout oublié au passage précédent, ou une erreur de compte | Vérifier le passage précédent ; le passage s'enregistre quand même |
-| Écart « À compléter » | Encaissé laissé vide | Ouvrir la fiche du passage et saisir l'encaissé |
+| « Le stock de … à … a changé entre-temps (… → …) : vérifie et recommence. » | Une commande du site ou un autre appareil a changé le stock pendant que la feuille était ouverte | Ferme la feuille et rouvre-la : elle repart du stock actuel |
+| « … : compte supérieur au stock attendu, vérifie la dernière livraison. » | Une livraison oubliée, ou une erreur de compte | La mise à jour s'enregistre avec une correction ; si c'est une livraison oubliée, annule-la dans le journal, saisis la livraison, puis le compte |
+| « Indique le montant encaissé. » | Encaissement seul vide ou à 0 | Saisir le montant remis par la caisse de la ferme |
+| Solde de la caisse inattendu | Il court depuis le début et reprend les passages d'avant le lot 7 | Caisse de la ferme : la liste des ventes et encaissements, avec le solde après chacun ; encaissement oublié → **Saisir un encaissement** ; saisie fausse → l'annuler dans le journal |
+| « Action inconnue. » en touchant une case du stock ou au passage à la ferme | Site publié avant le script du lot 7 | Recoller `Stock.gs` et publier une nouvelle version du script |
 | Le site garde l'ancienne disponibilité alors que `STOCK_ACTIF` est à `oui` | `/api/dispo` ne répond pas (le site se rabat sur `DISPONIBILITE_SECOURS`), ou cache encore valable | Attendre deux minutes ; sinon Netlify : **Logs > Functions > dispo**, ligne « Atelier DSP-… » |
 | Un produit en stock affiche « Victime de son succès » | Tout le stock de Marseille est réservé, gardé en réserve hors site ou dans des lots bloqués | Atelier › Commandes › **Sur le site** : le nombre commandable ; remettre ou annuler les commandes, baisser la réserve, lever le blocage |
 | Commande refusée « … est victime de son succès » alors que le produit est affiché disponible | Le panier dépasse le nombre commandable (le site ne connaît pas les quantités) | Normal : le client retire le produit ou en prend moins |
-| « Stock insuffisant … » à la remise d'une commande | Les sachets réservés ne sont plus à l'emplacement choisi (vendus, transférés) | Choisir un autre emplacement dans la fiche, ou saisir d'abord la production ou le transfert |
+| « Stock insuffisant … » à la remise d'une ancienne commande (d'avant le lot 7) | Les sachets réservés ne sont plus à l'emplacement choisi (vendus, transférés) | Choisir un autre emplacement dans la fiche, ou saisir d'abord la production ou le transfert |
 | « Coche « Livrée » à la main dans le classeur des commandes. » | La commande n'a pas été trouvée dans l'onglet « Commandes » (ligne déplacée ou renommée) | Cocher « Livrée » à la main ; la sortie du stock, elle, est faite |
 | « Action inconnue. » dans l'onglet Production | Site publié avant le script du lot 6 | Recoller `Stock.gs` et publier une nouvelle version du script |
 | « Renseigne d'abord tes réglages de production » | Aucun réglage dans l'onglet `Production` | Réglages › Production › Coller les réglages de la maquette |

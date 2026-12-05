@@ -74,7 +74,8 @@ export function ArbreAmont({ noeuds }: { noeuds: NoeudAmont[] }) {
                 <span className="break-all font-mono text-[12.5px] text-[#5E6A78]">{n.numero}</span>
                 <span className="text-[12.5px] text-[#5E6A78]">{dates(n)}</span>
               </span>
-              <b className="whitespace-nowrap tabular-nums">{quantite(a, n.quantite)}</b>
+              {/* Lot 7 : n° de matière tapé à la production, sans quantité (lien à 0) */}
+              {Math.abs(n.quantite) > EPS ? <b className="whitespace-nowrap tabular-nums">{quantite(a, n.quantite)}</b> : null}
             </button>
             {n.enfants.length ? (
               <div className="ml-3 mt-1.5 border-l-2 border-[#E6DCC6] pl-2.5">
@@ -267,13 +268,16 @@ function BoutonCopier({ texte, libelle }: { texte: string; libelle: string }) {
   );
 }
 
-const STOCKS_RAPPEL = ["marseille", "route", "ferme"];
+/** Stocks affichés dans le rappel : Marseille et la ferme, et « En route » seulement s'il en reste (ancien envoi). */
+const stocksRappel = (quantites: Record<string, number>) => ["marseille", "ferme"].concat((quantites.route || 0) > EPS ? ["route"] : []);
 
-/** « 3 kg de Pâte levée feuilletée PL211026-1 » : quantité d'un lot, dans l'unité de son article. */
+/** « 3 kg de Pâte levée feuilletée PL211026-1 » : quantité d'un lot, dans l'unité de son article (sans quantité pour un n° tapé). */
 function quantiteDuLot(etat: Etat, lotId: string, q: number): string {
   const l = etat.lots.find((x) => x.id === lotId);
   const a = l ? etat.articles.find((x) => x.id === l.article) : undefined;
-  return `${quantite(a, q)}${a && l ? ` de ${a.nom} ${l.numero}` : ""}`;
+  const nom = a && l ? `${a.nom} ${l.numero}` : "";
+  if (Math.abs(q) <= EPS) return nom || "ce lot";
+  return `${quantite(a, q)}${nom ? ` de ${nom}` : ""}`;
 }
 
 export function VueRappel({ lot }: { lot: string }) {
@@ -354,16 +358,23 @@ export function VueRappel({ lot }: { lot: string }) {
                   </div>
                   {x.via.length ? <p className="text-[12.5px] text-[#5E6A78]">{via(x)}</p> : null}
                   <p className="text-[13.5px] tabular-nums">
-                    {x.niveau === 0 && x.categorie !== "produit" && x.categorie !== "preparation" ? "Reçu" : "Produit"} {quantite(a, x.entree)}
+                    {x.niveau === 0 && x.categorie !== "produit" && x.categorie !== "preparation"
+                      ? x.entree > EPS
+                        ? `Reçu ${quantite(a, x.entree)}`
+                        : "N° tapé à la production"
+                      : `Produit ${quantite(a, x.entree)}`}
                     {x.niveau > 0 ? ` · avec ${quantiteDuLot(etat, x.depuis, x.quantiteUtilisee)}` : ""}
                   </p>
-                  <p className="flex flex-wrap gap-x-3 text-[13.5px] tabular-nums">
-                    {STOCKS_RAPPEL.map((e) => (
-                      <span key={e}>
-                        {nomCourt(etat, e)} <b>{nombre(x.quantites[e] || 0)}</b>
-                      </span>
-                    ))}
-                  </p>
+                  {/* Un n° tapé à la production n'a pas de stock suivi : pas de « Marseille 0 » */}
+                  {x.niveau === 0 && x.categorie !== "produit" && x.categorie !== "preparation" && x.entree <= EPS ? null : (
+                    <p className="flex flex-wrap gap-x-3 text-[13.5px] tabular-nums">
+                      {stocksRappel(x.quantites).map((e) => (
+                        <span key={e}>
+                          {nomCourt(etat, e)} <b>{nombre(x.quantites[e] || 0)}</b>
+                        </span>
+                      ))}
+                    </p>
+                  )}
                   {sorties.length ? (
                     <p className="text-[13px] text-[#5E6A78]">
                       Sorties : {sorties.map(([motif, q]) => `${motif} ${nombre(q)}`).join(" · ")}

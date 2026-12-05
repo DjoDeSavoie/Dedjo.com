@@ -27,7 +27,7 @@ import {
   type Tache,
 } from "./planification";
 import { CLE_PRODUCTION, NOM_FAMILLE, piecesParSachet, produitsPlanifiables, useProduction, type DonneesProduction, type ProduitPlanifiable } from "./production";
-import { aujourdhui, dateCourte, nombre, quantite } from "./outils";
+import { aujourdhui, dateCourte, nombre, quantite, stockArticle } from "./outils";
 import type { Etat, LotPlanifie } from "./types";
 
 const JOUR_MIN = 1440;
@@ -938,7 +938,7 @@ export function FeuilleEnregistrerProduction({ lignes }: { lignes: LotPlanifie[]
   return (
     <Feuille titre="Enregistrer la production">
       <p className={`${DISCRET} mb-3`}>
-        Un lot par produit et par jour de congélation. Chaque ligne ouvre le formulaire de production pré-rempli, matières comprises par la recette : corrige les sachets réellement produits avant d'enregistrer.
+        Un lot par produit et par jour de congélation. Chaque ligne ouvre le stock de Marseille du produit, pré-rempli avec le stock actuel plus les sachets prévus : corrige le nouveau stock si tu en as produit plus ou moins, puis note les n° de lot des matières.
       </p>
       <div className={`${CARTE} overflow-hidden`}>
         {lignes.map((l) => {
@@ -959,7 +959,16 @@ export function FeuilleEnregistrerProduction({ lignes }: { lignes: LotPlanifie[]
                 <button
                   type="button"
                   className={BOUTON_SECONDAIRE}
-                  onClick={() => ouvrir({ type: "production", article: l.article, sachets: l.sachets, fabrication: l.fabrication, emplacement: "marseille", note: "Production planifiée", retour: true })}
+                  onClick={() =>
+                    ouvrir({
+                      type: "marseille",
+                      article: l.article,
+                      valeur: stockArticle(etat, l.article, "marseille") + l.sachets,
+                      fabrication: l.fabrication,
+                      note: "Production planifiée",
+                      retour: true,
+                    })
+                  }
                 >
                   Enregistrer
                 </button>
@@ -968,7 +977,7 @@ export function FeuilleEnregistrerProduction({ lignes }: { lignes: LotPlanifie[]
           );
         })}
       </div>
-      <p className={`${DISCRET} mt-3`}>Pas d'enregistrement groupé sans matières : chaque lot garde sa traçabilité.</p>
+      <p className={`${DISCRET} mt-3`}>Pas d'enregistrement groupé : chaque lot garde ses n° de matières.</p>
     </Feuille>
   );
 }
