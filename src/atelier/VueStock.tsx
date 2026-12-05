@@ -1,10 +1,13 @@
-/* Vue Stock : filtre par emplacement, alertes, stock par produit ; fiches article et lot.
-   Lot 6 : un produit à renflouer porte le lien « Planifier une production ». */
+/* Vue Stock (lot 7) : une ligne par produit, avec deux cases chiffrées « Marseille » et « Ferme » qui
+   ouvrent la saisie d'une nouvelle valeur ; caisse de la ferme ; carte « À ranger » pour le stock
+   resté ailleurs (ancien « En route ») ; fiches article et lot. Lot 6 : un produit à renflouer porte
+   le lien « Planifier une production ». */
 
 import { Fragment, useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { ChevronRight } from "lucide-react";
 import { appeler, ErreurAtelier } from "./api";
-import { useAtelier } from "./contexte";
+import { useAtelier, useEcriture } from "./contexte";
 import {
   Badge,
   BOUTON_PRINCIPAL,
@@ -21,12 +24,12 @@ import {
 import {
   alertes,
   articlesDe,
-  CATEGORIES,
   dateCourte,
+  EMPLACEMENTS_AFFICHES,
   EPS,
   estBloque,
   etatDdm,
-  Filtre,
+  euros,
   heure,
   GENRES,
   jourIso,
@@ -39,19 +42,29 @@ import {
   seuil,
   signe,
   stockArticle,
+  teinteSolde,
+  texteSolde,
   unite,
 } from "./outils";
 import type { Article, FicheLot as DonneesFicheLot, Lot } from "./types";
 import { exporterFicheLot } from "./exports";
 import { ArbreAmont, ListeAval } from "./tracabilite";
+import { bloquesA } from "./saisies";
 import { estARenflouer, useProduction } from "./production";
 
+/** Largeur fixe des deux colonnes chiffrées : lisible à 360 px, sans défilement horizontal. */
+const COLONNES = "grid grid-cols-[minmax(0,1fr)_76px_76px] items-center gap-x-2";
+
 export default function VueStock() {
-  const { etat, filtre, ouvrir, allerA } = useAtelier();
+  const { etat, ouvrir, allerA } = useAtelier();
   const { reglages } = useProduction();
   const [alertesSeules, setAlertesSeules] = useState(false);
-  const al = alertes(etat, filtre);
+  const al = alertes(etat);
   const nb = al.depassees + al.proches + al.sousSeuil.size;
+  let produits = articlesDe(etat, "produit", true).filter((a) => a.actif || stockArticle(etat, a.id, "tout") > EPS);
+  if (alertesSeules) produits = produits.filter((a) => al.sousSeuil.has(a.id) || al.ddm.has(a.id));
+  const total = (e: string) => produits.reduce((t, a) => t + stockArticle(etat, a.id, e), 0);
+  const c = etat.caisse;
 
   return (
     <>
@@ -68,7 +81,7 @@ export default function VueStock() {
             onClick={() => setAlertesSeules(!alertesSeules)}
             className={`${CARTE} flex min-h-11 w-full flex-wrap items-center gap-1.5 px-3 py-2.5 text-left ${alertesSeules ? "border-[#163F6B] ring-1 ring-[#163F6B]" : ""}`}
           >
-            {al.depassees ? <Badge teinte="bad">{al.depassees} lot{al.depassees > 1 ? "s" : ""} à date dépassée</Badge> : null}
+            {al.depassees ? <Badge teinte="bad">{al.depassees} lot{al.depassees > 1 ? "s" : ""} à DDM dépassée</Badge> : null}
             {al.proches ? <Badge teinte="warn">{al.proches} lot{al.proches > 1 ? "s" : ""} à moins de 30 j</Badge> : null}
             {al.sousSeuil.size ? <Badge teinte="warn">{al.sousSeuil.size} sous le seuil</Badge> : null}
             <span className="ml-auto text-[13px] font-bold text-[#163F6B]">{alertesSeules ? "Tout afficher" : "Voir les alertes"}</span>
@@ -76,86 +89,151 @@ export default function VueStock() {
         )}
       </div>
 
-      {CATEGORIES.map((c) => {
-        let articles = articlesDe(etat, c.id, true).filter((a) => a.actif || stockArticle(etat, a.id, "tout") > EPS);
-        if (alertesSeules) articles = articles.filter((a) => al.sousSeuil.has(a.id) || al.ddm.has(a.id));
-        if (!articles.length) return null;
-        let resume: string;
-        if (c.id === "produit") {
-          const total = articles.reduce((s, a) => s + stockArticle(etat, a.id, filtre), 0);
-          resume = `${nombre(total)} sachet${total >= 2 ? "s" : ""}`;
-        } else {
-          resume = `${articles.filter((a) => stockArticle(etat, a.id, filtre) > EPS).length} en stock sur ${articles.length}`;
-        }
-        return (
-          <section key={c.id} className="mt-6">
-            <div className="mb-2 flex items-baseline justify-between gap-3">
-              <h2 className={TITRE_SECTION}>{c.nom}</h2>
-              <span className="whitespace-nowrap text-[13px] font-bold tabular-nums text-[#5E6A78]">{resume}</span>
-            </div>
-            <div className={`${CARTE} overflow-hidden`}>
-              {articles.map((a) => (
-                <Fragment key={a.id}>
-                  <LigneArticle article={a} filtre={filtre} sousSeuil={al.sousSeuil.has(a.id)} ddm={al.ddm.get(a.id)} onClick={() => ouvrir({ type: "article", id: a.id })} />
-                  {reglages && a.categorie === "produit" && a.actif && estARenflouer(etat, a, reglages) ? (
-                    <div className="-mt-2 pb-2 pl-[38px] pr-3.5">
-                      <button type="button" className="min-h-9 text-[13.5px] font-bold text-[#163F6B] underline underline-offset-4" onClick={() => allerA("production")}>
-                        Planifier une production
-                      </button>
-                    </div>
-                  ) : null}
-                </Fragment>
-              ))}
-            </div>
-          </section>
-        );
-      })}
+      <section className="mt-5">
+        <div className={`${CARTE} overflow-hidden`}>
+          <div className={`${COLONNES} border-b border-[#E6DCC6] bg-[#F3ECDD] px-3 py-2`}>
+            <h2 className={TITRE_SECTION}>Produits</h2>
+            {EMPLACEMENTS_AFFICHES.map((e) => (
+              <span key={e} className="text-center">
+                <span className={`${ETIQUETTE} block`}>{nomCourt(etat, e)}</span>
+                <b className="block text-[13px] tabular-nums text-[#1A2B40]">{nombre(total(e))}</b>
+              </span>
+            ))}
+            <span className="col-span-2 col-start-2 mt-1.5">
+              <button type="button" onClick={() => ouvrir({ type: "passageFerme" })} className="min-h-11 w-full rounded-[10px] border border-[#163F6B] bg-[#FFFCF6] px-2 text-[13px] font-bold leading-tight text-[#163F6B]">
+                Passage à la ferme
+              </button>
+            </span>
+          </div>
+          {produits.length ? (
+            produits.map((a) => (
+              <Fragment key={a.id}>
+                <LigneProduit article={a} sousSeuil={al.sousSeuil.get(a.id) || []} ddm={al.ddm.get(a.id)} />
+                {reglages && a.actif && estARenflouer(etat, a, reglages) ? (
+                  <div className="-mt-1 pb-2 pl-[38px] pr-3">
+                    <button type="button" className="min-h-9 text-[13.5px] font-bold text-[#163F6B] underline underline-offset-4" onClick={() => allerA("production")}>
+                      Planifier une production
+                    </button>
+                  </div>
+                ) : null}
+              </Fragment>
+            ))
+          ) : (
+            <p className="px-3.5 py-3 text-[14px] text-[#5E6A78]">{alertesSeules ? "Aucun produit en alerte." : "Aucun produit actif."}</p>
+          )}
+        </div>
+
+        <button type="button" onClick={() => ouvrir({ type: "caisse" })} className={`${CARTE} mt-2.5 flex min-h-[52px] w-full items-center gap-3 px-3.5 py-2.5 text-left hover:border-[#163F6B]`}>
+          <span className="min-w-0 flex-1">
+            <span className={`${ETIQUETTE} block`}>Caisse de la ferme</span>
+            <span className="block text-[15px] font-bold">{texteSolde(c.solde)}</span>
+          </span>
+          {Math.abs(c.solde) >= 0.005 ? <Badge teinte={teinteSolde(c.solde)}>{euros(Math.abs(c.solde))}</Badge> : null}
+          <ChevronRight className="h-5 w-5 flex-none text-[#5E6A78]" aria-hidden="true" />
+        </button>
+      </section>
+
+      <CarteARanger />
     </>
   );
 }
 
-function LigneArticle({ article: a, filtre, sousSeuil, ddm, onClick }: { article: Article; filtre: Filtre; sousSeuil: boolean; ddm?: "bad" | "warn"; onClick: () => void }) {
-  const { etat } = useAtelier();
-  const q = stockArticle(etat, a.id, filtre);
-  const lotsIci = lotsDe(etat, a.id, filtre);
-  const nbLots = lotsIci.length;
-  const nbBloques = lotsIci.filter((l) => estBloque(etat, l.id)).length;
-  const meta = [a.categorie === "produit" && a.piecesParSachet ? `${a.piecesParSachet} pièces / sachet` : "", nbLots ? `${nbLots} lot${nbLots > 1 ? "s" : ""}` : "aucun lot"].filter(Boolean);
-  const repartition =
-    filtre === "tout"
-      ? etat.emplacements.map((e) => ({ e, q: stockArticle(etat, a.id, e.id) })).filter((x) => x.q > EPS)
-      : [];
+/** Ligne d'un produit : le nom ouvre la fiche, chaque case ouvre la saisie de la nouvelle valeur. */
+function LigneProduit({ article: a, sousSeuil, ddm }: { article: Article; sousSeuil: string[]; ddm?: "bad" | "warn" }) {
+  const { etat, ouvrir } = useAtelier();
+  const bloques = bloquesA(etat, a.id, "marseille") + bloquesA(etat, a.id, "ferme");
   return (
-    <button type="button" onClick={onClick} className={`${LIGNE} hover:bg-[#F3ECDD]`}>
-      <span className="mt-1.5">
-        <Pastille article={a} />
-      </span>
-      <span className="flex min-w-0 flex-1 flex-col">
-        <span className="font-display text-[17px] font-medium leading-tight">{a.nom}</span>
-        <span className={`${DISCRET} mt-0.5`}>{meta.join(" · ")}</span>
-        {repartition.length ? (
-          <span className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-[12.5px] tabular-nums text-[#5E6A78]">
-            {repartition.map((x) => (
-              <span key={x.e.id}>
-                {x.e.court} <b className="text-[#1A2B40]">{nombre(x.q)}</b>
-              </span>
-            ))}
-          </span>
-        ) : null}
-        {sousSeuil || ddm || !a.actif || nbBloques ? (
-          <span className="mt-1.5 flex flex-wrap gap-1">
-            {nbBloques ? <Badge teinte="bad">{nbBloques > 1 ? `${nbBloques} lots bloqués` : "Lot bloqué"}</Badge> : null}
-            {sousSeuil ? <Badge teinte="warn">Sous le seuil</Badge> : null}
-            {ddm ? <Badge teinte={ddm}>{a.categorie === "produit" ? "DDM" : "Date"} {ddm === "bad" ? "dépassée" : "proche"}</Badge> : null}
-            {!a.actif ? <Badge teinte="mute">Masqué</Badge> : null}
-          </span>
-        ) : null}
-      </span>
-      <span className="mt-0.5 min-w-14 flex-none text-right tabular-nums">
-        <b className={`block text-[21px] leading-none ${q > EPS ? "font-black" : "font-normal text-[#5E6A78]"}`}>{nombre(q)}</b>
-        <span className="text-[12px] text-[#5E6A78]">{unite(a, q)}</span>
-      </span>
-    </button>
+    <div className={`${COLONNES} border-t border-[#E6DCC6] px-3 py-1.5 first:border-t-0`}>
+      <button type="button" onClick={() => ouvrir({ type: "article", id: a.id })} className="flex min-h-11 min-w-0 items-start gap-2.5 py-1.5 text-left">
+        <span className="mt-1.5">
+          <Pastille article={a} />
+        </span>
+        <span className="flex min-w-0 flex-col">
+          <span className="font-display text-[16.5px] font-medium leading-tight">{a.nom}</span>
+          {sousSeuil.length || ddm || !a.actif || bloques > EPS ? (
+            <span className="mt-1 flex flex-wrap gap-1">
+              {bloques > EPS ? <Badge teinte="bad">{nombre(bloques)} bloqué{bloques >= 2 ? "s" : ""}</Badge> : null}
+              {sousSeuil.length ? <Badge teinte="warn">Sous le seuil{sousSeuil.length === 1 ? ` ${nomCourt(etat, sousSeuil[0])}` : ""}</Badge> : null}
+              {ddm ? <Badge teinte={ddm}>DDM {ddm === "bad" ? "dépassée" : "proche"}</Badge> : null}
+              {!a.actif ? <Badge teinte="mute">Masqué</Badge> : null}
+            </span>
+          ) : null}
+        </span>
+      </button>
+      {EMPLACEMENTS_AFFICHES.map((e) => {
+        const q = stockArticle(etat, a.id, e);
+        const bas = sousSeuil.includes(e);
+        return (
+          <button
+            key={e}
+            type="button"
+            aria-label={`${a.nom} à ${nomCourt(etat, e)} : ${quantite(a, q)}. Modifier`}
+            onClick={() => ouvrir(e === "marseille" ? { type: "marseille", article: a.id } : { type: "ferme", article: a.id })}
+            className={`grid min-h-[52px] place-items-center rounded-[10px] border text-[21px] tabular-nums leading-none hover:border-[#163F6B] ${
+              bas ? "border-[#94600A] bg-[#FAEDCF]" : "border-[#E6DCC6] bg-[#FBF5E9]"
+            } ${q > EPS ? "font-black text-[#1A2B40]" : "font-normal text-[#5E6A78]"}`}
+          >
+            {nombre(q)}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/**
+ * Stock resté ailleurs qu'à Marseille ou à la ferme (ancien « En route », emplacement ajouté à la
+ * main) : un transfert le range (§ 4.6).
+ */
+function CarteARanger() {
+  const { etat } = useAtelier();
+  const restes: { e: string; a: Article; q: number }[] = [];
+  etat.emplacements
+    .filter((e) => !EMPLACEMENTS_AFFICHES.includes(e.id))
+    .forEach((e) => {
+      etat.articles.forEach((a) => {
+        const q = stockArticle(etat, a.id, e.id);
+        if (q > EPS) restes.push({ e: e.id, a, q });
+      });
+    });
+  if (!restes.length) return null;
+  return (
+    <section className="mt-6">
+      <h2 className={`${TITRE_SECTION} mb-2`}>À ranger</h2>
+      <div className={`${CARTE} overflow-hidden`}>
+        {restes.map((r) => (
+          <LigneARanger key={`${r.e}|${r.a.id}`} emplacement={r.e} article={r.a} q={r.q} />
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function LigneARanger({ emplacement, article: a, q }: { emplacement: string; article: Article; q: number }) {
+  const { etat } = useAtelier();
+  const ecriture = useEcriture(() => undefined);
+  const ranger = (vers: string) =>
+    ecriture.envoyer("stock.operation", { type: "transfert", de: emplacement, vers, note: "Rangé depuis la vue Stock", lignes: [{ article: a.id, quantite: q }] });
+  const lieu = etat.emplacements.find((e) => e.id === emplacement);
+  return (
+    <div className="grid gap-2 border-t border-[#E6DCC6] px-3.5 py-3 first:border-t-0">
+      <p className="text-[14.5px]">
+        {quantite(a, q)} de {a.nom} {q >= 2 ? "sont" : "est"} encore « {lieu ? lieu.nom : emplacement} »{emplacement === "route" ? " (ancien envoi)" : ""}.
+      </p>
+      {ecriture.erreur ? (
+        <p role="alert" className="text-[14px] font-bold text-[#B1262E]">
+          {ecriture.erreur}
+        </p>
+      ) : null}
+      <div className="grid grid-cols-2 gap-2">
+        <button type="button" disabled={ecriture.envoi} className={BOUTON_SECONDAIRE} onClick={() => ranger("ferme")}>
+          Arrivés à la ferme
+        </button>
+        <button type="button" disabled={ecriture.envoi} className={BOUTON_SECONDAIRE} onClick={() => ranger("marseille")}>
+          Revenus à Marseille
+        </button>
+      </div>
+    </div>
   );
 }
 
@@ -203,6 +281,8 @@ export function FicheArticle({ id }: { id: string }) {
   const a = etat.articles.find((x) => x.id === id);
   if (!a) return <Feuille titre="Article">{<p className={DISCRET}>Article introuvable.</p>}</Feuille>;
   const enStock = lotsDe(etat, a.id, "tout");
+  // Marseille et la ferme, et tout autre emplacement qui a encore du stock (à ranger)
+  const lieux = etat.emplacements.filter((e) => EMPLACEMENTS_AFFICHES.includes(e.id) || stockArticle(etat, a.id, e.id) > EPS);
   const epuises = etat.lots
     .filter((l) => l.article === a.id && qteLot(l, "tout") <= EPS)
     .sort((x, y) => (y.creeLe || 0) - (x.creeLe || 0) || ordreSortie(y, x))
@@ -217,21 +297,20 @@ export function FicheArticle({ id }: { id: string }) {
       titre={a.nom}
       pied={
         <div className="flex gap-2">
-          <button
-            type="button"
-            className={`${BOUTON_PRINCIPAL} flex-1`}
-            onClick={() => ouvrir(fabrique ? { type: "production", article: a.id } : { type: "reception", article: a.id })}
-          >
-            {fabrique ? "Nouvelle production" : "Nouvelle réception"}
-          </button>
-          <button type="button" className={BOUTON_SECONDAIRE} onClick={() => ouvrir({ type: "articleEdition", id: a.id })}>
+          {produit ? (
+            <button type="button" className={`${BOUTON_PRINCIPAL} flex-1`} onClick={() => ouvrir({ type: "marseille", article: a.id })}>
+              Stock de Marseille
+            </button>
+          ) : null}
+          <button type="button" className={`${BOUTON_SECONDAIRE} ${produit ? "" : "flex-1"}`} onClick={() => ouvrir({ type: "articleEdition", id: a.id })}>
             Modifier
           </button>
         </div>
       }
     >
+      {!produit ? <p className={`${DISCRET} mb-3`}>Les quantités des matières, emballages et préparations ne sont plus tenues : leurs lots servent à la traçabilité.</p> : null}
       <div className="grid grid-cols-[repeat(auto-fit,minmax(130px,1fr))] gap-2">
-        {etat.emplacements.map((e) => {
+        {lieux.map((e) => {
           const q = stockArticle(etat, a.id, e.id);
           const s = seuil(a, e.id);
           const bas = s > 0 && q < s;
@@ -324,9 +403,11 @@ export function FicheLot({ id }: { id: string }) {
             <button type="button" className={`${BOUTON_SECONDAIRE} flex-1`} onClick={() => ouvrir({ type: "lotAction", id: lot.id, mode: "sortie" })}>
               Sortie de ce lot
             </button>
-            <button type="button" className={`${BOUTON_SECONDAIRE} flex-1`} onClick={() => ouvrir({ type: "lotAction", id: lot.id, mode: "transfert" })}>
-              Transférer ce lot
-            </button>
+            {produit && (lot.quantites.marseille || 0) > EPS && !bloque ? (
+              <button type="button" className={`${BOUTON_SECONDAIRE} flex-1`} onClick={() => ouvrir({ type: "lotAction", id: lot.id, mode: "livraison" })}>
+                Livrer ce lot à la ferme
+              </button>
+            ) : null}
           </div>
         ) : undefined
       }
@@ -383,7 +464,9 @@ export function FicheLot({ id }: { id: string }) {
                 ))}
             </div>
           ) : (
-            <p className={DISCRET}>Lot épuisé.</p>
+            <p className={DISCRET}>
+              {!produit && fiche && fiche.lot.quantiteEntree <= EPS ? "N° tapé à la production : sa quantité n'est pas suivie." : "Lot épuisé."}
+            </p>
           )}
 
           <div className="mt-5 grid grid-cols-2 gap-2">
@@ -444,7 +527,7 @@ export function FicheLot({ id }: { id: string }) {
                     {h.annule ? <span className="ml-1 no-underline"> <Badge teinte="mute">Annulé</Badge></span> : null}
                   </span>
                   <span className="text-[13px] text-[#5E6A78]">{nomCourt(etat, h.emplacement)}</span>
-                  <b className={`tabular-nums ${h.annule ? "line-through opacity-55" : ""}`}>{signe(h.quantite)}</b>
+                  <b className={`tabular-nums ${h.annule ? "line-through opacity-55" : ""}`}>{h.quantite ? signe(h.quantite) : ""}</b>
                 </li>
               ))}
             </ol>

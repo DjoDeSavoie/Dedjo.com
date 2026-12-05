@@ -396,56 +396,116 @@ test("onglet « Commandes » d'avant les bouchées : leurs colonnes s'ajoutent e
   );
 });
 
-test("réservations : refus si le stock manque, réservation, remise au client et annulation", () => {
+test("commandes du site (lot 7) : refus si le stock manque, sachets sortis dès la validation, remise sans mouvement, annulation", () => {
   const env = preparer();
   env.proprietes.set("STOCK_ACTIF", "oui");
 
-  // testerCommande commande 1 Lune et 1 Montagne : rien en stock, la commande est refusée
+  // testerCommande commande 1 Lune et 1 Montagne : rien en stock, la commande est refusée (texte inchangé)
   let reponse = env.testerCommande();
   assert.deepEqual(brut(reponse), { ok: false, error: "La Lune est victime de son succès : retire-le de ton panier pour valider ta commande." });
   assert.equal(env.commandes.getSheetByName("Commandes"), null);
+  assert.equal(env.onglet("Mouvements").length, 0);
+  assert.equal(env.onglet("Reservations").length, 0);
 
-  env.operation("production", { article: "lune", quantite: 1, fabrication: "2026-09-12" });
-  env.operation("production", { article: "montagne", quantite: 1, fabrication: "2026-09-12" });
+  env.operation("production", { article: "lune", quantite: 3, fabrication: "2026-09-12" });
+  env.operation("production", { article: "montagne", quantite: 3, fabrication: "2026-09-12" });
   reponse = env.testerCommande();
   assert.deepEqual(brut(reponse), { ok: true, id: "D-0001" });
-  const reservations = env.onglet("Reservations");
-  assert.deepEqual(reservations.map((r) => [r["N° de commande"], r.Article, r.Sachets, r.Statut]), [
-    ["D-0001", "lune", 1, "ouverte"],
-    ["D-0001", "montagne", 1, "ouverte"],
+  // Sachets sortis tout de suite de Marseille : opération cmd-D-0001, une réservation « sortie » par produit
+  assert.equal(env.quantite("lune", "marseille"), 2);
+  assert.deepEqual(env.onglet("Reservations").map((r) => [r["N° de commande"], r.Article, r.Sachets, r.Statut]), [
+    ["D-0001", "lune", 1, "sortie"],
+    ["D-0001", "montagne", 1, "sortie"],
   ]);
-  // Les sachets réservés ne sont plus disponibles pour le site, mais restent en stock physique
-  assert.equal(env.dispo().lune, "victime");
-  assert.equal(env.quantite("lune", "marseille"), 1);
-  const etat = env.appeler("stock.etat");
+  const sorties = env.onglet("Mouvements").filter((m) => m["Opération"] === "cmd-D-0001");
+  assert.deepEqual(sorties.map((m) => [m.Type, m.Motif, m["Référence"], m["Quantité"]]), [
+    ["sortie", "Commande D-0001", "D-0001", -1],
+    ["sortie", "Commande D-0001", "D-0001", -1],
+  ]);
+  // Disponible : la commande « sortie » est déjà dans le stock, elle n'est pas retranchée une seconde fois
+  let etat = env.appeler("stock.etat");
+  assert.equal(etat.disponibles.lune, 2);
   assert.equal(etat.reservations.length, 1);
   assert.equal(etat.reservations[0].commande, "D-0001");
+  assert.equal(etat.reservations[0].statut, "sortie");
   assert.equal(etat.reservations[0].prenom, "Test");
-  assert.equal(etat.reservations[0].produits.length, 2);
+  assert.deepEqual(brut(etat.reservations[0].produits.find((p) => p.article === "lune")), { article: "lune", sachets: 1, lots: ["11209260127"] });
 
-  // Remise au client : sortie du stock de Marseille, « Livrée » cochée dans le classeur des commandes
+  // Rejouée (même n° de commande) : rien en double
+  const ligne = { produit: { id: "lune", nom: "La Lune" }, quantite: 1 };
+  env.ctx.reserverStockCommande({ lignes: [ligne] }, "D-0001");
+  assert.equal(env.onglet("Mouvements").filter((m) => m["Opération"] === "cmd-D-0001").length, 2);
+  assert.equal(env.onglet("Reservations").length, 2);
+
+  // Remise au client : aucun mouvement, « Livrée » cochée dans le classeur des commandes
+  const lignes = env.onglet("Mouvements").length;
   const remise = env.appeler("stock.commande", { commande: "D-0001", decision: "remise", idOperation: "remise-d0001" });
   assert.equal(remise.ok, true, remise.error);
   assert.equal(remise.message, "Commande D-0001 remise au client");
   assert.equal(remise.livreeCochee, true);
   assert.equal(env.commandes.getSheetByName("Commandes").objets()[0]["Livrée"], "oui");
-  assert.equal(env.quantite("lune", "marseille"), 0);
+  assert.equal(env.onglet("Mouvements").length, lignes);
+  assert.equal(env.quantite("lune", "marseille"), 2);
   assert.deepEqual(env.onglet("Reservations").map((r) => r.Statut), ["remise", "remise"]);
-  const sorties = env.onglet("Mouvements").filter((m) => m.Motif === "Commande D-0001");
-  assert.equal(sorties.length, 2);
+  assert.equal(env.appeler("stock.etat").reservations.length, 0);
+  assert.equal(env.appeler("stock.commande", { commande: "D-0001", decision: "remise" }).ok, true);
+
+  // Une autre commande annulée : les sachets reviennent sur leurs lots
+  assert.deepEqual(brut(env.testerCommande()), { ok: true, id: "D-0002" });
+  assert.equal(env.quantite("lune", "marseille"), 1);
+  const annulee = env.appeler("stock.commande", { commande: "D-0002", decision: "annulee" });
+  assert.equal(annulee.ok, true, annulee.error);
+  assert.equal(annulee.message, "Commande D-0002 annulée : les sachets sont revenus en stock");
+  assert.equal(env.quantite("lune", "marseille"), 2);
+  assert.equal(env.appeler("stock.lot", { lot: "lune/11209260127" }).lot.quantites.marseille, 2);
+  assert.deepEqual(env.onglet("Reservations").filter((r) => r["N° de commande"] === "D-0002").map((r) => r.Statut), ["annulee", "annulee"]);
+  assert.ok(env.onglet("Mouvements").filter((m) => m["Opération"] === "cmd-D-0002").every((m) => m["Annulé"] === "oui"));
+  assert.equal(env.appeler("stock.commande", { commande: "D-0002", decision: "annulee" }).ok, true);
+  assert.equal(env.appeler("stock.commande", { commande: "D-0002", decision: "remise" }).ok, false);
+
+  // Une troisième (appel direct, comme enregistrer() : la limite anti-abus vaut pour un même client), annulée depuis le journal
+  env.ctx.reserverStockCommande({ lignes: [ligne, { produit: { id: "montagne", nom: "La Montagne" }, quantite: 1 }] }, "D-0003");
+  assert.equal(env.quantite("lune", "marseille"), 1);
+  const journal = env.appeler("stock.journal", { genre: "commande" });
+  assert.deepEqual(journal.operations.map((o) => [o.commande, o.etat]), [["D-0003", "a-livrer"], ["D-0002", "annulee"], ["D-0001", "livree"]]);
+  assert.equal(env.appeler("stock.annuler", { operation: "cmd-D-0003" }).ok, true);
+  assert.equal(env.quantite("lune", "marseille"), 2);
+  assert.deepEqual(env.onglet("Reservations").filter((r) => r["N° de commande"] === "D-0003").map((r) => r.Statut), ["annulee", "annulee"]);
+});
+
+test("commandes d'avant le lot 7 : une réservation « ouverte » est retranchée du disponible, remise et annulée comme avant", () => {
+  const env = preparer();
+  env.proprietes.set("STOCK_ACTIF", "oui");
+  env.operation("production", { article: "lune", quantite: 2, fabrication: "2026-09-12" });
+  // Ancienne commande D-0009 : réservée, rien n'est encore sorti
+  const date = new env.DateCtx();
+  env.stock().getSheetByName("Reservations").appendRow(["'D-0009", date, "'lune", 1, "'ouverte", date, ""]);
+  // Seules les réservations « ouverte » sont retranchées : 2 en stock, 1 disponible
+  let etat = env.appeler("stock.etat");
+  assert.equal(etat.disponibles.lune, 1);
+  assert.equal(etat.reservations[0].statut, "ouverte");
+  assert.equal(env.quantite("lune", "marseille"), 2);
+
+  // Remise au client : sortie du stock de Marseille
+  const remise = env.appeler("stock.commande", { commande: "D-0009", decision: "remise", idOperation: "remise-d0009" });
+  assert.equal(remise.ok, true, remise.error);
+  assert.equal(env.quantite("lune", "marseille"), 1);
+  assert.equal(env.onglet("Mouvements").filter((m) => m.Motif === "Commande D-0009").length, 1);
+  assert.deepEqual(env.onglet("Reservations").map((r) => r.Statut), ["remise"]);
 
   // Annuler la remise remet le stock et rouvre la réservation
-  assert.equal(env.appeler("stock.annuler", { operation: "remise-d0001" }).ok, true);
-  assert.equal(env.quantite("lune", "marseille"), 1);
-  assert.deepEqual(env.onglet("Reservations").map((r) => r.Statut), ["ouverte", "ouverte"]);
+  assert.equal(env.appeler("stock.annuler", { operation: "remise-d0009" }).ok, true);
+  assert.equal(env.quantite("lune", "marseille"), 2);
+  assert.deepEqual(env.onglet("Reservations").map((r) => r.Statut), ["ouverte"]);
 
   // Réservation annulée : les sachets sont libérés
-  const annulee = env.appeler("stock.commande", { commande: "D-0001", decision: "annulee" });
+  const annulee = env.appeler("stock.commande", { commande: "D-0009", decision: "annulee" });
   assert.equal(annulee.ok, true, annulee.error);
-  assert.deepEqual(env.onglet("Reservations").map((r) => r.Statut), ["annulee", "annulee"]);
-  assert.equal(env.dispo().lune, "disponible");
-  assert.equal(env.appeler("stock.commande", { commande: "D-0001", decision: "annulee" }).ok, true);
-  assert.equal(env.appeler("stock.commande", { commande: "D-0001", decision: "remise" }).ok, false);
+  assert.equal(annulee.message, "Réservation de la commande D-0009 annulée");
+  assert.deepEqual(env.onglet("Reservations").map((r) => r.Statut), ["annulee"]);
+  assert.equal(env.appeler("stock.etat").disponibles.lune, 2);
+  assert.equal(env.appeler("stock.commande", { commande: "D-0009", decision: "annulee" }).ok, true);
+  assert.equal(env.appeler("stock.commande", { commande: "D-0009", decision: "remise" }).ok, false);
 });
 
 test("« Livrée » en case à cocher : la case est cochée", () => {
@@ -466,7 +526,7 @@ test("« Livrée » en case à cocher : la case est cochée", () => {
    PASSAGE À LA FERME (§ 4.7)
    =================================================================== */
 
-test("passage à la ferme : l'exemple du brief donne 11 sachets vendus, 110 € attendus et −10 € d'écart", () => {
+test("passage à la ferme (ancienne action, gardée pour l'historique) : 11 sachets vendus, 110 € attendus, 10 € à percevoir", () => {
   const env = preparer();
   env.operation("production", { article: "lune", quantite: 12, fabrication: "2026-09-12" });
   env.operation("production", { article: "montagne", quantite: 8, fabrication: "2026-09-12" });
@@ -496,7 +556,7 @@ test("passage à la ferme : l'exemple du brief donne 11 sachets vendus, 110 € 
   assert.equal(p2.passage.vendus, 11);
   assert.equal(p2.passage.attendu, 110);
   assert.equal(p2.passage.encaisse, 100);
-  assert.equal(p2.passage.ecart, -10);
+  assert.equal(p2.passage.genre, "passage");
   assert.deepEqual(brut(p2.avertissements), []);
   assert.equal(env.quantite("lune", "ferme"), 4);
   assert.equal(env.quantite("montagne", "ferme"), 2);
@@ -505,7 +565,8 @@ test("passage à la ferme : l'exemple du brief donne 11 sachets vendus, 110 € 
   const motifs = env.onglet("Mouvements").filter((m) => m["Opération"] === "passage-0002").map((m) => m.Motif);
   assert.ok(motifs.every((m) => /^Vente constatée \(passage du \d\d\/\d\d \d\d:\d\d\)$/.test(m) || m === "Perte"));
   const etat = env.appeler("stock.etat");
-  assert.deepEqual(etat.passages.map((p) => [p.attendu, p.encaisse, p.ecart, p.ecartCumule]), [[0, null, null, 0], [110, 100, -10, -10]]);
+  assert.deepEqual(etat.passages.map((p) => [p.attendu, p.encaisse, p.solde]), [[0, null, 0], [110, 100, 10]]);
+  assert.deepEqual(brut(etat.caisse), { vendus: 11, attendu: 110, encaisse: 100, solde: 10 });
 
   // Le passage 3 doit compter Lune et Montagne, toujours présentes à la ferme
   const manque = env.appeler("stock.passage", { comptes: { lune: 4 } });
@@ -523,16 +584,356 @@ test("passage : compte supérieur au stock attendu signalé sans bloquer, encais
   assert.equal(p.passage.lignes[0].vendu, -1);
   assert.deepEqual(brut(p.avertissements), ["La Lune : compte supérieur au stock attendu, vérifie le passage précédent."]);
   assert.equal(env.quantite("lune", "ferme"), 3);
-  assert.equal(p.passage.ecart, null); // encaissé vide : à compléter
+  assert.equal(p.passage.encaisse, null); // encaissé vide : à compléter
 
   const e = env.appeler("stock.encaissement", { passage: "passage-sans-caisse", encaisse: "0" });
   assert.equal(e.ok, true, e.error);
-  assert.equal(e.passage.ecart, 10);
+  assert.equal(e.passage.encaisse, 0);
+  // 3 vendues (30 €), puis 1 revenue (−10 €), rien d'encaissé
+  assert.deepEqual(brut(env.appeler("stock.etat").caisse), { vendus: 2, attendu: 20, encaisse: 0, solde: 20 });
 
   // Annuler un passage annule toutes ses lignes
   assert.equal(env.appeler("stock.annuler", { operation: "passage-sans-caisse" }).ok, true);
   assert.equal(env.quantite("lune", "ferme"), 2);
   assert.equal(env.onglet("Passages").find((x) => x.Id === "passage-sans-caisse")["Annulé"], "oui");
+});
+
+/* ===================================================================
+   LOT 7 : SAISIE DIRECTE (valeurs de stock, données inventées)
+   =================================================================== */
+
+/** Nouvelle valeur du stock de Marseille, comme la feuille « Marseille · {Produit} ». */
+const valeur = (env, article, attendu, nouvelle, champs = {}) =>
+  env.appeler("stock.valeur", Object.assign({ article, emplacement: "marseille", attendu, valeur: nouvelle }, champs));
+
+/** Mise à jour de la ferme, comme les feuilles « Ferme · {Produit} » et « Passage à la ferme ». */
+const ferme = (env, produits, champs = {}) => env.appeler("stock.ferme", Object.assign({ produits }, champs));
+
+test("lot 7, production par valeur : n° de lot proposé, matières tapées reliées à quantité 0, amont et aval", () => {
+  const env = preparer();
+  const r = valeur(env, "lune", 0, 16, {
+    nature: "production",
+    fabrication: "2026-09-12",
+    matieres: [
+      { article: "mp-farine", numero: "F-TEST-1" },
+      { article: "mp-beurre", numero: "B-TEST-1" },
+      { article: "mp-sel", numero: "" }, // vide : ignoré
+      { article: "mp-farine", numero: "F-TEST-1" }, // en double : compté une fois
+    ],
+  });
+  assert.equal(r.ok, true, r.error);
+  assert.equal(r.message, "Production enregistrée · lot 11209260127");
+  assert.equal(env.quantite("lune", "marseille"), 16);
+
+  // Lots de matières créés sans date ni fournisseur ; liens à quantité 0 : rien n'est déduit
+  const lots = env.onglet("Lots");
+  const farine = lots.find((l) => l.Id === "mp-farine/F-TEST-1");
+  assert.deepEqual([farine["Catégorie"], farine["N° de lot"], farine["Fabrication ou réception"], farine.Fournisseur], ["matiere", "F-TEST-1", "", ""]);
+  assert.ok(lots.some((l) => l.Id === "mp-beurre/B-TEST-1"));
+  assert.equal(lots.some((l) => l.Article === "mp-sel"), false);
+  const liens = env.onglet("Mouvements").filter((m) => m.Motif === "Utilisé en production");
+  assert.deepEqual(liens.map((m) => [m.Type, m.Lot, m["Quantité"], m["Référence"], m.Emplacement]), [
+    ["production", "mp-farine/F-TEST-1", 0, "lune/11209260127", "marseille"],
+    ["production", "mp-beurre/B-TEST-1", 0, "lune/11209260127", "marseille"],
+  ]);
+  assert.equal(env.quantite("mp-farine", "marseille"), 0);
+  const intrants = JSON.parse(lots.find((l) => l.Id === "lune/11209260127").Intrants);
+  assert.deepEqual(intrants, [
+    { lot: "mp-farine/F-TEST-1", article: "mp-farine", quantite: null },
+    { lot: "mp-beurre/B-TEST-1", article: "mp-beurre", quantite: null },
+  ]);
+
+  // Traçabilité sans modification : amont de la Lune, aval de la farine
+  const fiche = env.appeler("stock.lot", { lot: "lune/11209260127" });
+  assert.deepEqual(fiche.amont.map((x) => x.numero), ["F-TEST-1", "B-TEST-1"]);
+  assert.equal(fiche.lot.sansMatieres, false);
+  assert.deepEqual(env.appeler("stock.lot", { lot: "mp-farine/F-TEST-1" }).aval.map((x) => x.lot), ["lune/11209260127"]);
+
+  // F-TEST-1 tapé à nouveau dans une autre production : même lot
+  const r2 = valeur(env, "montagne", 0, 4, { fabrication: "2026-09-12", matieres: [{ article: "mp-farine", numero: "F-TEST-1" }] });
+  assert.equal(r2.ok, true, r2.error);
+  assert.equal(env.onglet("Lots").filter((l) => l.Article === "mp-farine").length, 1);
+  assert.equal(env.appeler("stock.lot", { lot: "mp-farine/F-TEST-1" }).aval.length, 2);
+  // Les n° déjà connus sont proposés, les plus récents d'abord
+  assert.deepEqual(brut(env.appeler("stock.etat").numerosMatieres["mp-farine"]), ["F-TEST-1"]);
+
+  // Une réception saisie autrefois avec ce n° est reliée automatiquement
+  env.operation("reception", { article: "mp-sucre", quantite: 1, numero: "S-TEST-9" });
+  valeur(env, "noix", 0, 2, { fabrication: "2026-09-12", matieres: [{ article: "mp-sucre", numero: "S-TEST-9" }] });
+  assert.equal(env.onglet("Lots").filter((l) => l.Article === "mp-sucre").length, 1);
+  assert.equal(env.quantite("mp-sucre", "marseille"), 1);
+
+  // Matière dont le lot est bloqué : refus, rien n'est écrit
+  env.appeler("stock.blocage", { lots: ["mp-beurre/B-TEST-1"], decision: "bloque", motif: "Rappel fournisseur" });
+  const avant = env.onglet("Mouvements").length;
+  const refus = valeur(env, "cabosse", 0, 2, { fabrication: "2026-09-12", matieres: [{ article: "mp-beurre", numero: "B-TEST-1" }] });
+  assert.equal(refus.error, "Le lot B-TEST-1 de Beurre de tourage est bloqué.");
+  assert.equal(env.onglet("Mouvements").length, avant);
+  // Seules les matières premières et les emballages ; sans matière, accepté sans confirmation
+  assert.match(valeur(env, "cabosse", 0, 2, { fabrication: "2026-09-12", matieres: [{ article: "lune", numero: "X-1" }] }).error, /matières premières et des emballages/);
+  const sans = valeur(env, "cabosse", 0, 2, { fabrication: "2026-09-12" });
+  assert.equal(sans.ok, true, sans.error);
+  const cabosse = env.onglet("Lots").find((l) => l.Article === "cabosse").Id;
+  assert.equal(env.appeler("stock.lot", { lot: cabosse }).lot.sansMatieres, true);
+  // Écart nul : rien n'est écrit ; valeur négative refusée
+  const lignes = env.onglet("Mouvements").length;
+  assert.equal(valeur(env, "cabosse", 2, 2).message, "Rien n'a changé");
+  assert.equal(env.onglet("Mouvements").length, lignes);
+  assert.equal(valeur(env, "cabosse", 2, -1).error, "La Cabosse : le stock ne peut pas être négatif.");
+});
+
+test("lot 7, garde de fraîcheur : une valeur de départ périmée est refusée sans rien écrire", () => {
+  const env = preparer();
+  valeur(env, "lune", 0, 10, { fabrication: "2026-09-12" });
+  ferme(env, { lune: { attendu: 0, livres: 4 } });
+  const avant = env.onglet("Mouvements").length;
+  // Une commande ou une autre saisie a changé le stock pendant que Jo tapait
+  const r = valeur(env, "lune", 8, 5, { nature: "Vente directe" });
+  assert.equal(r.error, "Le stock de La Lune à Marseille a changé entre-temps (8 → 6) : vérifie et recommence.");
+  const f = ferme(env, { lune: { attendu: 5, reste: 2 } });
+  assert.equal(f.error, "Le stock de La Lune à Ferme a changé entre-temps (5 → 4) : vérifie et recommence.");
+  assert.match(valeur(env, "lune", undefined, 5, { nature: "Perte" }).error, /Valeur de départ manquante/);
+  assert.equal(env.onglet("Mouvements").length, avant);
+  assert.equal(env.onglet("Passages").length, 1);
+  // Seul Marseille se modifie par valeur ; la ferme a sa saisie
+  assert.match(env.appeler("stock.valeur", { article: "lune", emplacement: "ferme", attendu: 4, valeur: 3, nature: "Perte" }).error, /Seul le stock de Marseille/);
+  assert.match(valeur(env, "mp-farine", 0, 3).error, /produit fini/);
+});
+
+test("lot 7, baisses à Marseille : vente directe dans l'ordre des DDM, perte sur les lots bloqués d'abord, corrections", () => {
+  const env = preparer();
+  env.operation("production", { article: "lune", quantite: 3, fabrication: "2026-09-10", ddm: "2027-01-01", numero: "LUNE-A" });
+  env.operation("production", { article: "lune", quantite: 4, fabrication: "2026-09-12", ddm: "2027-01-12", numero: "LUNE-B" });
+  const qte = (lot) => env.appeler("stock.lot", { lot: `lune/${lot}` }).lot.quantites.marseille || 0;
+
+  // Vente directe : la DDM la plus proche d'abord
+  let r = valeur(env, "lune", 7, 5, { nature: "Vente directe", note: "Marché inventé" });
+  assert.equal(r.ok, true, r.error);
+  assert.equal(r.message, "Sortie enregistrée : La Lune à Marseille, 5");
+  assert.deepEqual([qte("LUNE-A"), qte("LUNE-B")], [1, 4]);
+  assert.deepEqual(env.onglet("Mouvements").filter((m) => m.Motif === "Vente directe").map((m) => [m.Type, m.Lot, m["Quantité"]]), [["sortie", "lune/LUNE-A", -2]]);
+
+  // Perte : les lots bloqués partent d'abord ; une vente ne les prend jamais
+  env.appeler("stock.blocage", { lots: ["lune/LUNE-B"], decision: "bloque", motif: "Doute qualité" });
+  r = valeur(env, "lune", 5, 4, { nature: "Perte" });
+  assert.equal(r.ok, true, r.error);
+  assert.deepEqual([qte("LUNE-A"), qte("LUNE-B")], [1, 3]);
+  assert.match(valeur(env, "lune", 4, 2, { nature: "Dégustation / offert" }).error, /Les lots bloqués ne sont pas utilisés/);
+
+  // Correction en baisse : un constat, lots bloqués en dernier
+  r = valeur(env, "lune", 4, 3, { nature: "correction" });
+  assert.equal(r.message, "Stock corrigé : La Lune à Marseille, 3");
+  assert.deepEqual([qte("LUNE-A"), qte("LUNE-B")], [0, 3]);
+  const correction = env.onglet("Mouvements").filter((m) => m.Motif === "Correction de stock");
+  assert.deepEqual(correction.map((m) => [m.Type, m.Lot, m["Quantité"]]), [["inventaire", "lune/LUNE-A", -1]]);
+
+  // Correction en hausse : lot non bloqué déjà passé par Marseille, à la fabrication la plus récente
+  r = valeur(env, "lune", 3, 5, { nature: "correction" });
+  assert.equal(r.message, "Stock corrigé : La Lune à Marseille, 5");
+  assert.deepEqual([qte("LUNE-A"), qte("LUNE-B")], [2, 3]);
+  env.appeler("stock.blocage", { lots: ["lune/LUNE-B"], decision: "leve", note: "Contrôle bon" });
+  valeur(env, "lune", 5, 6, { nature: "correction" });
+  assert.deepEqual([qte("LUNE-A"), qte("LUNE-B")], [2, 4]);
+
+  // Correction en hausse sans lot connu : refusée ; baisse sans motif : refusée
+  assert.equal(valeur(env, "cabosse", 0, 2, { nature: "correction" }).error, "Aucun lot connu pour La Cabosse : enregistre une production.");
+  assert.match(valeur(env, "lune", 6, 5).error, /Choisis le motif de la baisse/);
+  assert.match(valeur(env, "lune", 6, 5, { nature: "Retour fournisseur" }).error, /Choisis le motif de la baisse/);
+  // « Vente » reste acceptée pour l'historique et l'import, « Vente directe » s'y ajoute
+  assert.ok(env.regles.MOTIFS_SORTIE.includes("Vente") && env.regles.MOTIFS_SORTIE.includes("Vente directe"));
+});
+
+test("lot 7, livraison : la ferme en hausse retire les sachets de Marseille, n° de lot conservés, refus total si Marseille manque", () => {
+  const env = preparer();
+  valeur(env, "lune", 0, 16, { fabrication: "2026-09-12" });
+  const r = ferme(env, { lune: { attendu: 0, livres: 10 } });
+  assert.equal(r.ok, true, r.error);
+  assert.equal(r.message, "Livraison à la ferme enregistrée");
+  assert.equal(env.quantite("lune", "marseille"), 6);
+  assert.equal(env.quantite("lune", "ferme"), 10);
+  const lignes = env.onglet("Mouvements").filter((m) => m.Type === "transfert");
+  assert.deepEqual(lignes.map((m) => [m.Lot, m.Emplacement, m["Quantité"]]), [
+    ["lune/11209260127", "marseille", -10],
+    ["lune/11209260127", "ferme", 10],
+  ]);
+  assert.match(lignes[0].Motif, /^Livraison à la ferme \(mise à jour du \d\d\/\d\d \d\d:\d\d\)$/);
+  assert.deepEqual(env.onglet("PassagesDetail").map((d) => [d.Article, d["Ajouté"], d["Vendu calculé"], d["Corrigé (erreur de compte)"]]), [["lune", 10, 0, 0]]);
+
+  // Marseille n'a que 6 : toute la saisie est refusée, la vente comprise
+  const avant = env.onglet("Mouvements").length;
+  const refus = ferme(env, { lune: { attendu: 10, reste: 8, livres: 7 } });
+  assert.equal(refus.error, "Stock insuffisant : La Lune à Marseille, il manque 1 sachet.");
+  assert.equal(env.onglet("Mouvements").length, avant);
+  assert.equal(env.onglet("Passages").length, 1);
+  assert.equal(env.quantite("lune", "ferme"), 10);
+  // « Livrer ce lot à la ferme » (fiche lot) : un transfert Marseille → ferme, au genre « livraison »
+  env.operation("transfert", { de: "marseille", vers: "ferme", lignes: [{ article: "lune", quantite: 1, lot: "lune/11209260127" }] });
+  assert.deepEqual(env.appeler("stock.journal").operations.map((o) => o.genre), ["livraison", "livraison", "production"]);
+});
+
+test("lot 7, ferme et caisse : l'exemple du brief donne 11 vendus, 110 € attendus, puis un solde nul", () => {
+  const env = preparer();
+  env.operation("production", { article: "lune", quantite: 12, fabrication: "2026-09-12" });
+  env.operation("production", { article: "montagne", quantite: 8, fabrication: "2026-09-12" });
+  const m1 = ferme(env, { lune: { attendu: 0, livres: 10 }, montagne: { attendu: 0, livres: 8 } }, { horodatage: Date.now() - 48 * HEURE });
+  assert.equal(m1.ok, true, m1.error);
+
+  // Aperçu sans écriture, puis validation (même idOperation)
+  const saisie = { lune: { attendu: 10, reste: 4 }, montagne: { attendu: 8, reste: 2, perdus: 1 } };
+  const lignes = env.onglet("Mouvements").length;
+  const apercu = ferme(env, saisie, { encaisse: 100, apercu: true, idOperation: "ferme-0002" });
+  assert.equal(apercu.apercu, true);
+  assert.equal(apercu.passage.attendu, 110);
+  assert.equal(env.onglet("Mouvements").length, lignes);
+  assert.equal(env.onglet("Passages").length, 1);
+
+  const m2 = ferme(env, saisie, { encaisse: 100, horodatage: Date.now() - 2 * HEURE, idOperation: "ferme-0002" });
+  assert.equal(m2.ok, true, m2.error);
+  assert.equal(m2.message, "Ferme mise à jour");
+  const parProduit = Object.fromEntries(m2.passage.lignes.map((l) => [l.article, [l.attendu, l.compte, l.vendu, l.retire, l.corrige]]));
+  assert.deepEqual(parProduit, { lune: [10, 4, 6, 0, 0], montagne: [8, 2, 5, 1, 0] });
+  assert.equal(m2.passage.vendus, 11);
+  assert.equal(m2.passage.attendu, 110);
+  assert.equal(m2.passage.encaisse, 100);
+  assert.deepEqual(brut(m2.avertissements), []);
+  assert.equal(env.quantite("lune", "ferme"), 4);
+  assert.equal(env.quantite("montagne", "ferme"), 2);
+  const motifs = env.onglet("Mouvements").filter((m) => m["Opération"] === "ferme-0002").map((m) => m.Motif);
+  assert.ok(motifs.every((m) => /^Vente constatée \(mise à jour du \d\d\/\d\d \d\d:\d\d\)$/.test(m) || m === "Perte"));
+  // Rejouée : rien en double
+  const rejeu = ferme(env, saisie, { encaisse: 100, idOperation: "ferme-0002" });
+  assert.equal(rejeu.deja, true);
+  assert.equal(rejeu.passage.vendus, 11);
+  assert.equal(env.onglet("Passages").length, 2);
+
+  // Caisse : 10 € restent à percevoir
+  let etat = env.appeler("stock.etat");
+  assert.deepEqual(brut(etat.caisse), { vendus: 11, attendu: 110, encaisse: 100, solde: 10 });
+
+  // Encaissement seul de 10 € : une ligne « Passages » sans détail, solde nul
+  const e = env.appeler("stock.encaissement", { montant: "10", note: "Virement inventé", idOperation: "encaissement-0001" });
+  assert.equal(e.ok, true, e.error);
+  assert.equal(e.message, "Encaissement enregistré · 10 €");
+  assert.equal(env.onglet("PassagesDetail").filter((d) => d.Passage === "encaissement-0001").length, 0);
+  assert.equal(env.onglet("Passages").find((p) => p.Id === "encaissement-0001")["Encaissé (€)"], 10);
+  etat = env.appeler("stock.etat");
+  assert.deepEqual(brut(etat.caisse), { vendus: 11, attendu: 110, encaisse: 110, solde: 0 });
+  assert.deepEqual(etat.passages.map((p) => [p.genre, p.attendu, p.encaisse, p.solde]), [
+    ["livraison", 0, null, 0],
+    ["ferme", 110, 100, 10],
+    ["encaissement", 0, 10, 0],
+  ]);
+  assert.equal(env.appeler("stock.encaissement", { montant: "10", idOperation: "encaissement-0001" }).deja, true);
+  assert.equal(env.onglet("Passages").length, 3);
+  assert.equal(env.appeler("stock.encaissement", { montant: "" }).error, "Indique le montant encaissé.");
+  // Annulé depuis le journal : le solde revient à 10 €
+  assert.equal(env.appeler("stock.annuler", { operation: "encaissement-0001" }).ok, true);
+  assert.equal(env.appeler("stock.etat").caisse.solde, 10);
+  // La caisse n'apparaît jamais dans stock.dispo
+  assert.doesNotMatch(JSON.stringify(env.appeler("stock.dispo")), /110|caisse|encaiss/);
+});
+
+test("lot 7, ferme : erreur de compte sans vente, compte supérieur corrigé avec un avertissement", () => {
+  const env = preparer();
+  env.operation("production", { article: "lune", quantite: 10, fabrication: "2026-09-12" });
+  ferme(env, { lune: { attendu: 0, livres: 5 } });
+
+  // Erreur de compte : toute la baisse est une correction, rien de vendu
+  const e = ferme(env, { lune: { attendu: 5, reste: 3, erreurCompte: true } });
+  assert.equal(e.ok, true, e.error);
+  assert.deepEqual([e.passage.lignes[0].vendu, e.passage.lignes[0].corrige, e.passage.attendu], [0, -2, 0]);
+  assert.equal(env.quantite("lune", "ferme"), 3);
+  const ops = env.onglet("Mouvements").filter((m) => m.Motif === "Correction de stock");
+  assert.deepEqual(ops.map((m) => [m.Type, m.Emplacement, m["Quantité"]]), [["inventaire", "ferme", -2]]);
+  assert.equal(env.onglet("Mouvements").some((m) => /^Vente constatée/.test(m.Motif)), false);
+
+  // Compte supérieur : correction positive et avertissement non bloquant
+  const s = ferme(env, { lune: { attendu: 3, reste: 4 } });
+  assert.equal(s.ok, true, s.error);
+  assert.deepEqual(brut(s.avertissements), ["La Lune : compte supérieur au stock attendu, vérifie la dernière livraison."]);
+  assert.deepEqual([s.passage.lignes[0].vendu, s.passage.lignes[0].corrige], [0, 1]);
+  assert.equal(env.quantite("lune", "ferme"), 4);
+  assert.equal(env.appeler("stock.journal").operations[0].genre, "ferme");
+
+  // Perdus au-delà de la baisse, saisie vide, produit inconnu : refusés
+  assert.match(ferme(env, { lune: { attendu: 4, reste: 3, perdus: 2 } }).error, /perdus ne peuvent pas dépasser la baisse \(1\)/);
+  assert.match(ferme(env, {}).error, /Rien à enregistrer/);
+  assert.match(ferme(env, { "mp-farine": { attendu: 0, livres: 1 } }).error, /Produit inconnu/);
+  // Rien de changé et rien d'encaissé : rien n'est écrit
+  const passages = env.onglet("Passages").length;
+  assert.equal(ferme(env, { lune: { attendu: 4, reste: 4 } }).message, "Rien n'a changé");
+  assert.equal(env.onglet("Passages").length, passages);
+});
+
+test("lot 7, journal : nouveaux genres, encaissement seul, filtres groupés et n° de lot", () => {
+  const env = preparer();
+  env.proprietes.set("STOCK_ACTIF", "oui");
+  // Saisies faites après coup : le journal les range à leur date
+  const il_y_a = (heures) => Date.now() - heures * HEURE;
+  valeur(env, "lune", 0, 16, { fabrication: "2026-09-12", matieres: [{ article: "mp-farine", numero: "F-TEST-1" }], horodatage: il_y_a(7) });
+  valeur(env, "montagne", 0, 4, { fabrication: "2026-09-12", horodatage: il_y_a(6) });
+  ferme(env, { lune: { attendu: 0, livres: 10 } }, { horodatage: il_y_a(5) });
+  ferme(env, { lune: { attendu: 10, reste: 4 } }, { encaisse: 20, horodatage: il_y_a(4) });
+  env.appeler("stock.encaissement", { montant: 40, horodatage: il_y_a(3) });
+  assert.deepEqual(brut(env.testerCommande()), { ok: true, id: "D-0001" });
+  valeur(env, "lune", 5, 4, { nature: "Dégustation / offert" });
+  valeur(env, "lune", 4, 3, { nature: "Vente directe" });
+  valeur(env, "montagne", 3, 2, { nature: "correction" });
+
+  const tout = env.appeler("stock.journal");
+  assert.deepEqual(tout.operations.map((o) => o.genre), ["correction", "sortie", "sortie", "commande", "encaissement", "ferme", "livraison", "production", "production"]);
+  // Production : n° du lot produit et n° de matière tapé
+  const production = tout.operations.at(-1);
+  assert.deepEqual(production.lignes.map((l) => [l.article, l.numero, l.quantite]), [["lune", "11209260127", 16], ["mp-farine", "F-TEST-1", 0]]);
+  // Encaissement seul : sans mouvement, avec son montant
+  const encaissement = tout.operations.find((o) => o.genre === "encaissement");
+  assert.deepEqual([encaissement.lignes.length, encaissement.passage.encaisse], [0, 40]);
+  // Commande : n°, n° de lot et état
+  const commande = tout.operations.find((o) => o.genre === "commande");
+  assert.deepEqual([commande.commande, commande.etat, commande.lignes[0].numero], ["D-0001", "a-livrer", "11209260127"]);
+
+  const genres = (filtre) => env.appeler("stock.journal", { filtre }).operations.map((o) => (o.genre === "sortie" ? o.motif : o.genre));
+  assert.deepEqual(genres("ventes"), ["Vente directe", "commande", "ferme"]);
+  assert.deepEqual(genres("productions"), ["production", "production"]);
+  assert.deepEqual(genres("livraisons"), ["livraison"]);
+  assert.deepEqual(genres("pertes"), ["correction", "Dégustation / offert"]);
+  assert.deepEqual(genres("caisse"), ["encaissement", "ferme"]);
+  assert.equal(env.appeler("stock.journal", { filtre: "ventes", recherche: "F-TEST-1" }).total, 0);
+  assert.equal(env.appeler("stock.journal", { recherche: "F-TEST-1" }).total, 1);
+  // L'état de l'Atelier reprend aussi l'encaissement seul
+  assert.ok(env.appeler("stock.etat").operations.some((o) => o.genre === "encaissement"));
+});
+
+test("lot 7, acceptation (§ 9) : production tracée, livraison, ventes à la ferme, commande et rappel sur la farine", () => {
+  const env = preparer();
+  env.proprietes.set("STOCK_ACTIF", "oui");
+  // 1. Marseille La Lune de 0 à 16, matières tapées
+  valeur(env, "lune", 0, 16, { fabrication: "2026-09-12", matieres: [{ article: "mp-farine", numero: "F-TEST-1" }, { article: "mp-beurre", numero: "B-TEST-1" }] });
+  valeur(env, "montagne", 0, 2, { fabrication: "2026-09-12" });
+  // 2. Ferme La Lune, livrés 10
+  ferme(env, { lune: { attendu: 0, livres: 10 } }, { horodatage: Date.now() - 48 * HEURE });
+  // 3. Il en reste 4 : 6 vendus, 60 € à percevoir, puis encaissés
+  const m = ferme(env, { lune: { attendu: 10, reste: 4 } }, { horodatage: Date.now() - 2 * HEURE });
+  assert.deepEqual([m.passage.vendus, m.passage.attendu], [6, 60]);
+  assert.equal(env.appeler("stock.etat").caisse.solde, 60);
+  env.appeler("stock.encaissement", { montant: 60 });
+  assert.equal(env.appeler("stock.etat").caisse.solde, 0);
+  // 4. Commande du site (1 Lune) : Marseille 5 aussitôt, livrée
+  assert.deepEqual(brut(env.testerCommande()), { ok: true, id: "D-0001" });
+  assert.equal(env.quantite("lune", "marseille"), 5);
+  assert.equal(env.appeler("stock.commande", { commande: "D-0001", decision: "remise" }).ok, true);
+  // 5. Marseille de 5 à 4, « Dégustation / offert »
+  assert.equal(valeur(env, "lune", 5, 4, { nature: "Dégustation / offert" }).ok, true);
+  // 6. Rappel sur F-TEST-1 : le lot de Lune, 4 à Marseille, 4 à la ferme, 6 vendus à la ferme, la commande D-0001
+  env.journaux.length = 0;
+  const r = env.appeler("stock.rappel", { lot: "mp-farine/F-TEST-1" });
+  assert.equal(r.ok, true, r.error);
+  const lune = r.aval.find((x) => x.lot === "lune/11209260127");
+  assert.deepEqual(brut(lune.quantites), { marseille: 4, ferme: 4 });
+  assert.deepEqual(brut(lune.sorties), { "Vente constatée": 6, Commande: 1, "Dégustation / offert": 1 });
+  assert.deepEqual(r.clients.map((c) => [c.commande, c.sachets]), [["D-0001", 1]]);
+  assert.equal(r.ferme[0].sachets, 6);
+  assert.deepEqual(env.journaux, []);
 });
 
 /* ===================================================================
@@ -849,7 +1250,7 @@ test("rappel : commande remise avec les coordonnées du client, période de vent
   // Ferme : 1 sachet vendu entre les deux passages
   assert.equal(r.ferme.length, 1);
   assert.equal(r.ferme[0].sachets, 1);
-  assert.match(r.ferme[0].libelle, /^entre le passage du \d\d\/\d\d \d\d:\d\d et celui du \d\d\/\d\d \d\d:\d\d$/);
+  assert.match(r.ferme[0].libelle, /^entre la mise à jour du \d\d\/\d\d \d\d:\d\d et celle du \d\d\/\d\d \d\d:\d\d$/);
   // Aval : la Lune via la pâte, avec son stock restant et ses sorties par motif
   const lune = r.aval.find((x) => x.lot === lots.lune);
   assert.deepEqual(brut(lune.quantites), { marseille: 1, ferme: 1 });
@@ -1038,5 +1439,5 @@ test("mise à jour du classeur : l'onglet Production du lot 6 est créé au prem
   const f = ss.getSheetByName("Production");
   assert.ok(f);
   assert.deepEqual(f.lire(1, 1, 1, 4)[0], ["Clé", "Valeur", "Modifiée le", "Remplacée le"]);
-  assert.equal(env.proprietes.get("STOCK_STRUCTURE"), "3");
+  assert.equal(env.proprietes.get("STOCK_STRUCTURE"), "4");
 });

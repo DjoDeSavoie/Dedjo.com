@@ -4,11 +4,9 @@ import { createContext, useCallback, useContext, useRef, useState } from "react"
 import { useQueryClient } from "@tanstack/react-query";
 import { appeler, ErreurAtelier, nouvelIdOperation } from "./api";
 import type { Etat, Feuille, ResultatEcriture, Vue } from "./types";
-import type { Filtre } from "./outils";
 
 export interface ContexteAtelier {
   etat: Etat;
-  filtre: Filtre;
   ouvrir: (f: Feuille) => void;
   /** Revient à la feuille précédente (ou ferme la dernière). */
   retour: () => void;

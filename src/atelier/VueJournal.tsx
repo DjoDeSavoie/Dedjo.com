@@ -1,16 +1,21 @@
-/* Vue Journal : opérations groupées par jour, recherche (n° de lot, article, note), filtre par type,
-   annulation en deux temps (« Annuler », puis « Confirmer l'annulation » pendant 5 s). */
+/* Vue Journal : opérations groupées par jour, recherche (n° de lot, article, note), filtres groupés
+   (lot 7 : productions, livraisons, ventes, pertes et corrections, caisse), n° de lot sur chaque
+   entrée, annulation en deux temps (« Annuler », puis « Confirmer l'annulation » pendant 5 s). */
 
 import { useEffect, useRef, useState } from "react";
 import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import { appeler, ErreurAtelier, nouvelIdOperation } from "./api";
 import { useAtelier } from "./contexte";
 import { Badge, BOUTON_SECONDAIRE, CARTE, CHAMP, DISCRET, Pastille, Puce, Squelette } from "./composants";
-import { GENRES, heure, jourIso, jourLong, nombre, nomCourt, signe, unite } from "./outils";
+import { euros, FILTRES_JOURNAL, GENRES, heure, jourIso, jourLong, nombre, nomCourt, signe, unite } from "./outils";
 import type { Etat, Operation, PageJournal, ResultatEcriture } from "./types";
 
 const TEINTE_GENRE: Record<string, string> = {
   production: "bg-[#E0EFE4] text-[#2C7A4C]",
+  livraison: "bg-[#E2E8F1] text-[#163F6B]",
+  ferme: "bg-[#E0EFE4] text-[#2C7A4C]",
+  encaissement: "bg-[#FAEDCF] text-[#94600A]",
+  correction: "bg-[#FAEDCF] text-[#94600A]",
   reception: "bg-[#DCEBF6] text-[#1D6CA3]",
   sortie: "bg-[#EDE5D4] text-[#1A2B40]",
   envoi: "bg-[#E2E8F1] text-[#163F6B]",
@@ -25,7 +30,7 @@ export default function VueJournal() {
   const { sessionTerminee } = useAtelier();
   const [saisie, setSaisie] = useState("");
   const [recherche, setRecherche] = useState("");
-  const [genre, setGenre] = useState("");
+  const [filtre, setFiltre] = useState("");
 
   // Recherche lancée 300 ms après la dernière frappe
   useEffect(() => {
@@ -34,8 +39,8 @@ export default function VueJournal() {
   }, [saisie]);
 
   const requete = useInfiniteQuery({
-    queryKey: ["atelier", "journal", genre, recherche],
-    queryFn: ({ pageParam }) => appeler<PageJournal>("stock.journal", { page: pageParam, parPage: 50, genre, recherche }),
+    queryKey: ["atelier", "journal", filtre, recherche],
+    queryFn: ({ pageParam }) => appeler<PageJournal>("stock.journal", { page: pageParam, parPage: 50, filtre, recherche }),
     initialPageParam: 1,
     getNextPageParam: (derniere) => (derniere.page < derniere.pages ? derniere.page + 1 : undefined),
     retry: (n, e) => !(e instanceof ErreurAtelier && e.statut === 401) && n < 2,
@@ -69,11 +74,11 @@ export default function VueJournal() {
           className={CHAMP}
         />
         <div className="-mx-4 flex gap-1.5 overflow-x-auto px-4 pb-1" role="group" aria-label="Type d'opération">
-          <Puce actif={genre === ""} onClick={() => setGenre("")}>
+          <Puce actif={filtre === ""} onClick={() => setFiltre("")}>
             Tout
           </Puce>
-          {Object.entries(GENRES).map(([k, libelle]) => (
-            <Puce key={k} actif={genre === k} onClick={() => setGenre(k)}>
+          {FILTRES_JOURNAL.map(([k, libelle]) => (
+            <Puce key={k} actif={filtre === k} onClick={() => setFiltre(k)}>
               {libelle}
             </Puce>
           ))}
@@ -87,13 +92,13 @@ export default function VueJournal() {
       ) : requete.isError && !operations.length ? (
         <p className={`${DISCRET} mt-5`}>{requete.error instanceof Error ? requete.error.message : "Journal indisponible."}</p>
       ) : !operations.length ? (
-        recherche || genre ? (
+        recherche || filtre ? (
           <p className={`${DISCRET} mt-5`}>Aucune opération ne correspond.</p>
         ) : (
           <div className="mt-7 grid justify-items-start gap-2.5 rounded-xl border border-dashed border-[#E6DCC6] p-5">
             <h2 className="font-display text-xl font-semibold text-[#163F6B]">Aucune opération pour l'instant</h2>
             <p className="text-[#5E6A78]">
-              Chaque production, réception, sortie, transfert ou inventaire apparaîtra ici avec ses n° de lot. Une saisie erronée s'annule d'ici, sans rien effacer.
+              Chaque production, livraison, vente, perte, correction ou encaissement apparaîtra ici avec ses n° de lot. Une saisie erronée s'annule d'ici, sans rien effacer.
             </p>
           </div>
         )
@@ -122,10 +127,17 @@ export default function VueJournal() {
   );
 }
 
-/** Lignes d'un transfert, regroupées par lot : « Marseille → Ferme », quantité déplacée. */
-function deplacements(o: Operation) {
+/** État d'une commande du site dans le journal. */
+const ETAT_COMMANDE: Record<string, { libelle: string; teinte: "info" | "ok" | "mute" }> = {
+  "a-livrer": { libelle: "À livrer", teinte: "info" },
+  livree: { libelle: "Livrée", teinte: "ok" },
+  annulee: { libelle: "Annulée", teinte: "mute" },
+};
+
+/** Lignes de transfert, regroupées par lot : « Marseille → Ferme », quantité déplacée. */
+function deplacements(lignes: Operation["lignes"]) {
   const parLot = new Map<string, { lot: string; numero: string; article: string; de: string; vers: string; q: number; annule: boolean }>();
-  o.lignes.forEach((l) => {
+  lignes.forEach((l) => {
     const x = parLot.get(l.lot) || { lot: l.lot, numero: l.numero, article: l.article, de: "", vers: "", q: 0, annule: l.annule };
     if (l.quantite > 0) {
       x.q += l.quantite;
@@ -168,17 +180,25 @@ function EntreeJournal({ operation: o }: { operation: Operation }) {
     }
   };
 
-  const transfert = o.genre === "transfert" || o.genre === "envoi";
-  const lignes = transfert ? [] : o.lignes.filter((l) => !(o.genre === "production" && l.quantite < 0));
-  const intrants = o.genre === "production" ? o.lignes.filter((l) => l.quantite < 0) : [];
-  const trajets = transfert ? deplacements(o) : [];
-  const ou = transfert
-    ? trajets.length
-      ? `${nomCourt(etat, trajets[0].de)} → ${nomCourt(etat, trajets[0].vers)}`
-      : ""
+  // Matières utilisées (n° tapés à quantité 0, ou consommées avant le lot 7), déplacements, autres lignes
+  const intrants = o.genre === "production" ? o.lignes.filter((l) => l.type === "production" && l.motif === "Utilisé en production") : [];
+  const trajets = deplacements(o.lignes.filter((l) => l.type === "transfert"));
+  const lignes = o.lignes.filter((l) => l.type !== "transfert" && !intrants.includes(l));
+  const ou = trajets.length && !lignes.length
+    ? `${nomCourt(etat, trajets[0].de)} → ${nomCourt(etat, trajets[0].vers)}`
     : Array.from(new Set(o.lignes.map((l) => nomCourt(etat, l.emplacement)))).join(", ");
-  // Motif utile seulement s'il dit autre chose que le type (« Production », « Reprise »…)
-  const note = [o.motif !== GENRES[o.genre] ? o.motif : "", o.note].filter((x, i, t) => x && t.indexOf(x) === i).join(" · ");
+  // Motif utile seulement s'il dit autre chose que le type (« Production », « Reprise »…) ; les motifs
+  // datés des mises à jour de la ferme sont déjà dits par le genre
+  const motif = o.motif !== GENRES[o.genre] && !o.passage && o.genre !== "commande" ? o.motif : "";
+  const note = [motif, o.note].filter((x, i, t) => x && t.indexOf(x) === i).join(" · ");
+  const p = o.passage;
+  const caisse = p
+    ? [
+        p.vendus ? `${nombre(p.vendus)} vendu${p.vendus >= 2 ? "s" : ""} · ${euros(p.attendu)} attendus` : "",
+        p.encaisse !== null ? `encaissé ${euros(p.encaisse)}` : "",
+      ].filter(Boolean)
+    : [];
+  const etatCommande = o.commande && o.etat ? ETAT_COMMANDE[o.etat] : null;
 
   return (
     <article className={`${CARTE} grid min-w-0 gap-2 px-3.5 py-3`}>
@@ -186,25 +206,36 @@ function EntreeJournal({ operation: o }: { operation: Operation }) {
         <span className={`rounded-md px-1.5 py-1 text-[10.5px] font-black uppercase leading-none tracking-[0.07em] ${TEINTE_GENRE[o.genre] || TEINTE_GENRE.sortie}`}>
           {GENRES[o.genre] || o.genre}
         </span>
+        {o.commande ? <span className="text-[14px] font-bold">{o.commande}</span> : null}
         <span className="text-[14px] font-bold">{ou}</span>
         <span className="text-[13px] tabular-nums text-[#5E6A78]">{heure(o.horodatage)}</span>
+        {etatCommande ? <Badge teinte={etatCommande.teinte}>{etatCommande.libelle}</Badge> : null}
       </div>
       <div className={o.annule ? "line-through opacity-55" : ""}>
-        {transfert
-          ? trajets.map((t) => <LigneEntree key={t.lot} etat={etat} article={t.article} lot={t.lot} numero={t.numero} quantite={t.q} signe={false} ouvrir={ouvrir} />)
-          : lignes.map((l) => <LigneEntree key={l.id} etat={etat} article={l.article} lot={l.lot} numero={l.numero} quantite={l.quantite} signe ouvrir={ouvrir} />)}
+        {lignes.map((l) => (
+          <LigneEntree key={l.id} etat={etat} article={l.article} lot={l.lot} numero={l.numero} quantite={l.quantite} signe ouvrir={ouvrir} />
+        ))}
+        {trajets.map((t) => (
+          <LigneEntree key={t.lot} etat={etat} article={t.article} lot={t.lot} numero={t.numero} quantite={t.q} signe={false} ouvrir={ouvrir} />
+        ))}
         {intrants.length ? (
           <div className="mt-1 flex flex-wrap gap-x-3.5 gap-y-0.5 pl-4 text-[13px] tabular-nums text-[#5E6A78]">
             {intrants.map((l) => {
               const a = etat.articles.find((x) => x.id === l.article);
               return (
                 <span key={l.id}>
-                  {a ? a.nom : l.article} {signe(l.quantite)} {unite(a, l.quantite)}
+                  {a ? a.nom : l.article}{" "}
+                  <button type="button" onClick={() => ouvrir({ type: "lot", id: l.lot })} className="min-h-8 font-mono underline decoration-[#E6DCC6] underline-offset-[3px]">
+                    {l.numero}
+                  </button>
+                  {l.quantite ? ` ${signe(l.quantite)} ${unite(a, l.quantite)}` : ""}
                 </span>
               );
             })}
           </div>
         ) : null}
+        {o.genre === "encaissement" && p ? <p className="text-[15px] font-bold tabular-nums">{euros(p.encaisse || 0)}</p> : null}
+        {caisse.length && o.genre !== "encaissement" ? <p className="mt-1 text-[13.5px] tabular-nums text-[#5E6A78]">{caisse.join(" · ")}</p> : null}
       </div>
       {note || !o.annule ? (
         <div className="flex items-end justify-between gap-2.5">

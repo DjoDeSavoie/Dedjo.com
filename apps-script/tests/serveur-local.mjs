@@ -12,6 +12,9 @@
    Option --production : le stock de l'acceptation du lot 6 (Lune 3, Rose 0, Montagne 2, Cabosse 10
    à Marseille), des matières et une recette de Lune inventées, et aucun réglage de production :
    colle ensuite les réglages inventés du § 6 de LOT-6-planification.md dans Réglages › Production.
+   Option --saisie-directe : l'acceptation du lot 7 (§ 9 de LOT-7-saisie-directe.md) : congélateurs
+   vides, STOCK_ACTIF à « oui » sans commande, une recette de Lune inventée (farine et beurre) pour
+   que la feuille Marseille propose ses matières.
    Deux copies en même temps : ATELIER_PORT=8889 npm run atelier:local (site sur 8889, faux script
    sur 8791, Vite sur 5174). */
 
@@ -50,6 +53,11 @@ if (process.argv.includes("--sans-demo")) {
   operation("production", { article: "lune", quantite: 3, fabrication: ilYa(20) });
   operation("production", { article: "montagne", quantite: 2, fabrication: ilYa(15) });
   operation("production", { article: "cabosse", quantite: 10, fabrication: ilYa(10) });
+} else if (process.argv.includes("--saisie-directe")) {
+  // Acceptation du lot 7 : rien en stock ; la recette (inventée) ne sert qu'à proposer les matières
+  const recette = env.appeler("stock.recette", { article: "lune", rendement: 10, composants: [{ article: "mp-farine", quantite: 1 }, { article: "mp-beurre", quantite: 0.5 }] });
+  if (!recette.ok) throw new Error(`Recette de démonstration refusée (${recette.error})`);
+  env.proprietes.set("STOCK_ACTIF", "oui");
 } else {
   demo();
 }

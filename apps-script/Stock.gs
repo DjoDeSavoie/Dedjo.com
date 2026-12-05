@@ -15,6 +15,10 @@
  * Les quantités ne sont jamais stockées : chacune est la somme des mouvements non annulés.
  * Aucune ligne n'est jamais effacée : une opération s'annule (colonne « Annulé »).
  *
+ * Lot 7 : l'Atelier saisit des valeurs de stock (stock.valeur pour Marseille, stock.ferme pour la
+ * ferme) ; le script traduit l'écart en mouvements. Une commande du site sort ses sachets de
+ * Marseille dès sa validation (opération « cmd-D-xxxx », réservation au statut « sortie »).
+ *
  * Propriétés du script (en plus de celles de Code.gs) :
  *   STOCK_SECRET          obligatoire : même valeur que STOCK_SHARED_SECRET sur Netlify, différente de SHARED_SECRET
  *   STOCK_SPREADSHEET_ID  rempli par initialiserStock() : identifiant du classeur Stock
@@ -82,6 +86,8 @@ const STOCK_ONGLETS = {
     ["annule", "Annulé", "coche"],
     ["annuleLe", "Annulé le", "horodatage"],
   ],
+  // Statuts : « ouverte » (avant le lot 7, rien de sorti), « sortie » (lot 7 : sachets déjà sortis de
+  // Marseille, commande à livrer), « remise », « annulee »
   Reservations: [
     ["commande", "N° de commande", "texte"],
     ["horodatage", "Horodatage", "horodatage"],
@@ -108,6 +114,9 @@ const STOCK_ONGLETS = {
     ["retire", "Retiré", "nombre"],
     ["ajoute", "Ajouté", "nombre"],
     ["vendu", "Vendu calculé", "nombre"],
+    // Lot 7, ajoutée en dernier : correction d'une mise à jour de la ferme (erreur de compte, ±).
+    // Vide pour les passages d'avant le lot 7 : c'est ce qui les distingue.
+    ["corrige", "Corrigé (erreur de compte)", "nombre"],
   ],
   // Lot 3 bis. Recettes : une ligne par composant, pour un rendement. Une recette remplacée est
   // close (« Remplacée le »), jamais effacée. Elles ne servent qu'à pré-remplir les productions.
@@ -152,7 +161,11 @@ const StockRegles = (() => {
   const CATEGORIES = ["produit", "preparation", "matiere", "emballage"];
   const UNITES = ["sachet", "kg", "g", "L", "pièce", "unité"];
   const UNITES_ENTIERES = ["sachet", "pièce", "unité"];
-  const MOTIFS_SORTIE = ["Vente", "Dégustation / offert", "Utilisé en production", "Perte", "Retour fournisseur", "Autre"];
+  // « Vente » reste accepté pour l'historique et l'import ; l'Atelier propose « Vente directe » (lot 7)
+  const MOTIFS_SORTIE = ["Vente directe", "Vente", "Dégustation / offert", "Utilisé en production", "Perte", "Retour fournisseur", "Autre"];
+  const MOTIFS_VENTE = ["Vente", "Vente directe"];
+  // Lot 7 : baisses du stock de Marseille saisies par valeur (et « correction »)
+  const MOTIFS_BAISSE = ["Vente directe", "Dégustation / offert", "Perte"];
   // Sorties qui acceptent un lot bloqué (et le prennent en premier)
   const MOTIFS_LOT_BLOQUE = ["Perte", "Retour fournisseur"];
   // Une préparation ne sort qu'ainsi : sa consommation se saisit dans une production
@@ -181,6 +194,9 @@ const StockRegles = (() => {
     ajoutFerme: "Ajout au congélateur",
     venteConstatee: "Vente constatée",
     compteSuperieur: "Compte supérieur au stock attendu",
+    // Lot 7
+    correction: "Correction de stock",
+    livraison: "Livraison à la ferme",
   };
 
   const EMPLACEMENTS_INITIAUX = [
@@ -1010,23 +1026,46 @@ const StockRegles = (() => {
     },
   };
 
-  /** Genre d'une opération, pour le journal : type de sa première ligne, affiné par son motif. */
-  function genreOperation(lignes, estPassage) {
-    if (estPassage) return "passage";
+  /**
+   * Genre d'une opération, pour le journal : type de sa première ligne, affiné par son motif.
+   * `genrePassage` : genre déjà calculé quand l'opération est un passage ou une mise à jour de la
+   * ferme (genrePassage plus bas).
+   */
+  function genreOperation(lignes, genrePassage) {
+    if (genrePassage) return genrePassage;
     const premiere = lignes[0];
     if (premiere.type === "sortie" && /^Commande D-/.test(premiere.motif)) return "commande";
     if (premiere.type === "transfert" && premiere.motif === MOTIF.envoi) return "envoi";
+    // Lot 7 : un transfert de Marseille vers la ferme (fiche lot) est une livraison
+    if (premiere.type === "transfert" && lignes.every((l) => (l.quantite < 0 ? l.emplacement === "marseille" : l.emplacement === "ferme"))) {
+      return "livraison";
+    }
+    if (premiere.type === "inventaire" && String(premiere.motif).indexOf(MOTIF.correction) === 0) return "correction";
     return premiere.type;
   }
 
-  /** Message de confirmation, recalculé à l'identique depuis les lignes écrites (rejeu idempotent). */
-  function messageOperation(lignes, lots) {
+  /** « : La Lune à Marseille, 10 » : stock après l'opération, si elle ne touche qu'un article à un emplacement. */
+  function apres(lignes, infos) {
+    const l = lignes[0];
+    if (!infos.valeurApres || !infos.articles || !infos.emplacements) return "";
+    if (!lignes.every((x) => x.article === l.article && x.emplacement === l.emplacement)) return "";
+    const a = infos.articles.get(l.article);
+    const e = infos.emplacements.get(l.emplacement);
+    return ` : ${a ? a.nom : l.article} à ${e ? e.court : l.emplacement}, ${nombreFr(infos.valeurApres(l.article, l.emplacement))}`;
+  }
+
+  /**
+   * Message de confirmation, recalculé à l'identique depuis les lignes écrites (rejeu idempotent).
+   * `infos` : { lots, articles?, emplacements?, valeurApres?(article, emplacement) }.
+   */
+  function messageOperation(lignes, infos) {
+    const lots = infos.lots;
     const numero = (motif) => {
       const ligne = lignes.find((l) => l.motif === motif);
       const lot = ligne && lots.get(ligne.lot);
       return lot ? lot.numero : "";
     };
-    switch (genreOperation(lignes, false)) {
+    switch (genreOperation(lignes)) {
       case "production":
         return `Production enregistrée · lot ${numero(MOTIF.production)}`;
       case "reception":
@@ -1035,10 +1074,16 @@ const StockRegles = (() => {
         return `Commande ${lignes[0].reference} remise au client`;
       case "envoi":
         return "Envoi vers la ferme enregistré";
+      case "livraison":
+        return "Livraison à la ferme enregistrée";
       case "transfert":
         return "Transfert enregistré";
+      // « Stock corrigé : La Lune à Marseille, 10 », « Sortie enregistrée : La Lune à Marseille, 3 »
+      // (valeur après l'opération, quand elle ne touche qu'un article à un emplacement)
+      case "correction":
+        return `Stock corrigé${apres(lignes, infos)}`;
       case "sortie":
-        return "Sortie enregistrée";
+        return `Sortie enregistrée${apres(lignes, infos)}`;
       case "inventaire":
         return `Inventaire enregistré · ${pluriel(lignes.length, "écart")}`;
       case "reprise":
@@ -1055,8 +1100,126 @@ const StockRegles = (() => {
     operation(b, d);
     b.verifier();
     const lignes = b.ecritures.ajouts.Mouvements || [];
-    const message = lignes.length ? messageOperation(lignes, b.lots) : "Inventaire enregistré · aucun écart";
+    const message = lignes.length ? messageOperation(lignes, infosBrouillon(b)) : "Inventaire enregistré · aucun écart";
     return { ecritures: b.ecritures, resultat: { message } };
+  }
+
+  /** Ce qu'il faut à messageOperation pendant une écriture : le stock est celui du brouillon. */
+  function infosBrouillon(b) {
+    return { lots: b.lots, articles: b.idx.articles, emplacements: b.idx.emplacements, valeurApres: (article, emplacement) => b.stockArticle(article, emplacement) };
+  }
+
+  /* ---------- Lot 7 : saisie par valeur ---------- */
+
+  /**
+   * Garde de fraîcheur : `attendu` est la valeur que Jo voyait en saisissant. Si le stock a changé
+   * entre-temps (une commande du site, une autre saisie), rien n'est écrit.
+   */
+  function verifierAttendu(a, lieu, attendu, actuel) {
+    const n = nombreSaisi(attendu);
+    if (!Number.isFinite(n)) throw new ErreurStock("Valeur de départ manquante : recharge l'Atelier et recommence.");
+    if (Math.abs(n - actuel) > EPS) {
+      throw new ErreurStock(`Le stock de ${a.nom} à ${lieu.court} a changé entre-temps (${nombreFr(n)} → ${nombreFr(actuel)}) : vérifie et recommence.`);
+    }
+  }
+
+  /** Nouvelle valeur saisie : jamais négative, entière pour les sachets. */
+  function lireValeur(valeur, a) {
+    const n = nombreSaisi(valeur);
+    if (Number.isFinite(n) && n < 0) throw new ErreurStock(`${a.nom} : le stock ne peut pas être négatif.`);
+    return lireQuantite(valeur, a, true);
+  }
+
+  /**
+   * Matières tapées à la production : [{ article, numero }]. Numéros vides ignorés, couples en double
+   * comptés une fois. Seules les matières premières et les emballages sont acceptés.
+   */
+  function lireMatieres(b, liste) {
+    if (liste === undefined || liste === null) return [];
+    if (!Array.isArray(liste) || liste.length > LIGNES_MAXI) throw new ErreurStock("Liste de matières invalide.");
+    const vus = new Set();
+    const matieres = [];
+    liste.forEach((x) => {
+      if (!x || typeof x !== "object" || typeof x.article !== "string") throw new ErreurStock("Matière invalide.");
+      const numero = texteLibre(x.numero, "N° de lot de la matière", 40);
+      if (!numero) return;
+      const m = b.article(x.article);
+      if (m.categorie !== "matiere" && m.categorie !== "emballage") {
+        throw new ErreurStock("Seuls les n° de lot des matières premières et des emballages se renseignent ici.");
+      }
+      const cle = `${m.id}/${numero}`;
+      if (vus.has(cle)) return;
+      vus.add(cle);
+      matieres.push({ article: m, numero });
+    });
+    return matieres;
+  }
+
+  /**
+   * Lot pour une correction en hausse : le lot non bloqué de ce produit, déjà passé par cet
+   * emplacement, à la fabrication la plus récente.
+   */
+  function lotDeCorrection(b, articleId, emplacement) {
+    const passes = new Set(
+      b.base.mouvements.filter((m) => !m.annule && m.article === articleId && m.emplacement === emplacement).map((m) => m.lot)
+    );
+    const candidats = Array.from(b.lots.values()).filter((l) => l.article === articleId && passes.has(l.id) && !b.estBloque(l.id));
+    candidats.sort((x, y) => comparer(y.fabrication || "", x.fabrication || "") || (y.creeLe || 0) - (x.creeLe || 0) || comparer(String(y.id), String(x.id)));
+    return candidats.length ? candidats[0] : null;
+  }
+
+  /**
+   * stock.valeur : nouvelle valeur du stock d'un produit à Marseille. L'écart devient une
+   * production (hausse, avec les n° de lot des matières tapés), une correction, ou une sortie
+   * (vente directe, dégustation, perte).
+   */
+  function planifierValeur(base, d, ctx, idOperation) {
+    const b = nouveauBrouillon(base, ctx, idOperation, lireHorodatage(d.horodatage, ctx));
+    const a = b.article(d.article);
+    if (a.categorie !== "produit") throw new ErreurStock("La saisie par valeur concerne un produit fini.");
+    const lieu = b.emplacement(d.emplacement || "marseille");
+    if (lieu.id !== "marseille") throw new ErreurStock("Seul le stock de Marseille se modifie ainsi : la ferme a sa propre saisie.");
+    const actuel = b.stockArticle(a.id, lieu.id);
+    verifierAttendu(a, lieu, d.attendu, actuel);
+    const valeur = lireValeur(d.valeur, a);
+    const ecart = arrondi(valeur - actuel);
+    if (Math.abs(ecart) <= EPS) return { ecritures: null, resultat: { message: "Rien n'a changé" } };
+    const note = texteLibre(d.note, "Note", 300);
+    const nature = typeof d.nature === "string" && d.nature ? d.nature : ecart > 0 ? "production" : "";
+
+    if (ecart > 0) {
+      if (nature === "production") {
+        OPERATIONS.production(b, { article: a.id, quantite: ecart, emplacement: lieu.id, fabrication: d.fabrication, ddm: d.ddm, numero: d.numero, note });
+        const ligne = b.ecritures.ajouts.Mouvements.find((m) => m.motif === MOTIF.production);
+        const lot = b.lot(ligne.lot);
+        // Lien de traçabilité vers chaque lot de matière tapé : quantité 0, rien n'est déduit
+        const intrants = [];
+        lireMatieres(b, d.matieres).forEach(({ article: m, numero }) => {
+          const lotMatiere = b.lotPour({ article: m.id, numero, categorie: m.categorie });
+          if (b.estBloque(lotMatiere.id)) throw new ErreurStock(`Le lot ${numero} de ${m.nom} est bloqué.`);
+          b.mouvement({ type: "production", motif: MOTIF.intrant, article: m.id, lot: lotMatiere.id, emplacement: lieu.id, quantite: 0, reference: lot.id, note });
+          intrants.push({ lot: lotMatiere.id, article: m.id, quantite: null });
+        });
+        if (intrants.length) b.ajouterIntrants(lot, intrants);
+      } else if (nature === "correction") {
+        const lot = lotDeCorrection(b, a.id, lieu.id);
+        if (!lot) throw new ErreurStock(`Aucun lot connu pour ${a.nom} : enregistre une production.`);
+        b.mouvement({ type: "inventaire", motif: MOTIF.correction, article: a.id, lot: lot.id, emplacement: lieu.id, quantite: ecart, note });
+      } else {
+        throw new ErreurStock("Une hausse est une nouvelle production ou une correction de compte.");
+      }
+    } else if (nature === "correction") {
+      // Correction en baisse : un constat, les lots bloqués comptent mais en dernier
+      b.sortir(a.id, lieu.id, -ecart, null, { type: "inventaire", motif: MOTIF.correction, note }, "constat");
+    } else if (MOTIFS_BAISSE.includes(nature)) {
+      // Perte : les lots bloqués partent d'abord ; vente et dégustation ne les prennent jamais
+      b.sortir(a.id, lieu.id, -ecart, null, { type: "sortie", motif: nature, note }, nature === "Perte" ? "perte" : "normal");
+    } else {
+      throw new ErreurStock("Choisis le motif de la baisse : vente directe, dégustation, perte ou correction.");
+    }
+
+    b.verifier();
+    return { ecritures: b.ecritures, resultat: { message: messageOperation(b.ecritures.ajouts.Mouvements, infosBrouillon(b)) } };
   }
 
   /* ---------- Reprise : import du CSV « Stock par lot » de la maquette ---------- */
@@ -1183,7 +1346,7 @@ const StockRegles = (() => {
       throw new ErreurStock(`Import refusé, rien n'a été enregistré. ${erreurs.slice(0, 8).join(" ; ")}${suite}.`);
     }
     b.verifier();
-    return { ecritures: b.ecritures, resultat: { message: messageOperation(b.ecritures.ajouts.Mouvements, b.lots) } };
+    return { ecritures: b.ecritures, resultat: { message: messageOperation(b.ecritures.ajouts.Mouvements, { lots: b.lots }) } };
   }
 
   /* ---------- Passage à la ferme (§ 4.7) ---------- */
@@ -1200,7 +1363,10 @@ const StockRegles = (() => {
     return prix && typeof prix[article] === "number" ? prix[article] : 0;
   }
 
-  /** Récapitulatif d'un passage : par produit, puis vendus, chiffre d'affaires attendu, encaissé et écart. */
+  /**
+   * Récapitulatif d'une ligne « Passages » : par produit, puis vendus, chiffre d'affaires attendu et
+   * encaissé. Plus d'écart par passage (lot 7) : la caisse a un solde qui court depuis le début.
+   */
   function resumePassage(passage, details) {
     const lignes = details
       .filter((x) => x.passage === passage.id)
@@ -1213,6 +1379,8 @@ const StockRegles = (() => {
           retire: x.retire,
           ajoute: x.ajoute,
           vendu: x.vendu,
+          // Lot 7 : null pour un passage d'avant le lot 7
+          corrige: typeof x.corrige === "number" ? x.corrige : null,
           prix,
           montant: centimes(x.vendu * prix),
         };
@@ -1225,12 +1393,23 @@ const StockRegles = (() => {
       note: passage.note || "",
       annule: !!passage.annule,
       encaisseLe: passage.encaisseLe || null,
+      genre: genrePassage(lignes),
       lignes,
       vendus: arrondi(lignes.reduce((s, l) => s + l.vendu, 0)),
       attendu,
       encaisse,
-      ecart: encaisse === null ? null : centimes(encaisse - attendu),
     };
+  }
+
+  /**
+   * Genre d'une ligne « Passages » : « encaissement » (sans détail), « passage » (d'avant le lot 7),
+   * « livraison » (mise à jour faite seulement de livraisons) ou « ferme » (ventes à la ferme).
+   */
+  function genrePassage(lignes) {
+    if (!lignes.length) return "encaissement";
+    if (lignes.some((l) => typeof l.corrige !== "number")) return "passage";
+    const seulementLivraisons = lignes.every((l) => !l.vendu && !l.retire && !l.corrige) && lignes.some((l) => l.ajoute > 0);
+    return seulementLivraisons ? "livraison" : "ferme";
   }
 
   function resultatPassage(passage, details, articles) {
@@ -1347,7 +1526,153 @@ const StockRegles = (() => {
     return { ecritures: b.ecritures, resultat };
   }
 
-  function planifierEncaissement(base, d, ctx) {
+  /* ---------- Lot 7 : mise à jour de la ferme par valeurs (stock.ferme) ---------- */
+
+  function resultatFerme(passage, details, articles) {
+    const resume = resumePassage(passage, details);
+    const avertissements = resume.lignes
+      .filter((l) => l.corrige > EPS)
+      .map((l) => `${articles.has(l.article) ? articles.get(l.article).nom : l.article} : compte supérieur au stock attendu, vérifie la dernière livraison.`);
+    const message = resume.genre === "livraison" ? "Livraison à la ferme enregistrée" : "Ferme mise à jour";
+    return { message, passage: resume, avertissements };
+  }
+
+  /**
+   * stock.ferme : pour chaque produit touché, { attendu, reste?, perdus?, erreurCompte?, livres? }.
+   * Baisse = attendu − reste : les perdus partent en perte (lots bloqués d'abord), le reste est vendu
+   * (ou corrigé, si c'est une erreur de compte). Compte supérieur : correction positive, avec un
+   * avertissement. Livrés : déplacés de Marseille vers la ferme, après les baisses.
+   */
+  function planifierFerme(base, d, ctx, idOperation) {
+    const horodatage = lireHorodatage(d.horodatage, ctx);
+    const b = nouveauBrouillon(base, ctx, idOperation, horodatage);
+    const ferme = b.emplacement("ferme");
+    b.emplacement("marseille");
+    const produits = base.articles.filter((a) => a.categorie === "produit");
+    const saisies = d.produits;
+    if (!saisies || typeof saisies !== "object" || Array.isArray(saisies)) throw new ErreurStock("Saisie de la ferme invalide.");
+    Object.keys(saisies).forEach((id) => {
+      if (!produits.some((p) => p.id === id)) throw new ErreurStock("Produit inconnu dans la saisie de la ferme.");
+    });
+
+    const lignes = [];
+    for (const p of produits) {
+      const s = saisies[p.id];
+      if (s === undefined || s === null) continue;
+      if (typeof s !== "object" || Array.isArray(s)) throw new ErreurStock(`${p.nom} : saisie invalide.`);
+      const avecReste = s.reste !== undefined && s.reste !== null && s.reste !== "";
+      const livres = lireQuantiteOuZero(s.livres, p);
+      if (!avecReste && !livres) continue;
+      const attendu = b.stockArticle(p.id, ferme.id);
+      verifierAttendu(p, ferme, s.attendu, attendu);
+      const reste = avecReste ? lireValeur(s.reste, p) : attendu;
+      const baisse = arrondi(attendu - reste);
+      const erreurCompte = s.erreurCompte === true;
+      const perdus = erreurCompte ? 0 : lireQuantiteOuZero(s.perdus, p);
+      if (perdus > Math.max(0, baisse) + EPS) {
+        throw new ErreurStock(`${p.nom} : les sachets perdus ne peuvent pas dépasser la baisse (${nombreFr(Math.max(0, baisse))}).`);
+      }
+      const ligne = { produit: p, attendu, reste, perdus, livres, vendu: 0, corrige: 0 };
+      if (baisse > EPS) {
+        if (erreurCompte) ligne.corrige = -baisse;
+        else ligne.vendu = arrondi(baisse - perdus);
+      } else if (baisse < -EPS) {
+        ligne.corrige = -baisse;
+      }
+      lignes.push(ligne);
+    }
+    if (!lignes.length) throw new ErreurStock("Rien à enregistrer : indique ce qu'il reste à la ferme ou les sachets livrés.");
+
+    // Écritures, produit par produit : les baisses avant les livraisons (les sachets vendus sont
+    // ceux qui étaient déjà au congélateur)
+    const quand = `mise à jour du ${ctx.heure(horodatage)}`;
+    const reference = idOperation;
+    for (const l of lignes) {
+      const p = l.produit;
+      if (l.perdus > EPS) {
+        b.sortir(p.id, ferme.id, l.perdus, null, { type: "sortie", motif: MOTIF.perte, note: `Retiré à la ${quand} (abîmé ou date dépassée)`, reference }, "perte");
+      }
+      if (l.vendu > EPS) {
+        // Une vente constatée est un fait : les lots bloqués comptent, mais en dernier
+        b.sortir(p.id, ferme.id, l.vendu, null, { type: "sortie", motif: `${MOTIF.venteConstatee} (${quand})`, reference }, "constat");
+      }
+      if (l.corrige < -EPS) {
+        b.sortir(p.id, ferme.id, -l.corrige, null, { type: "inventaire", motif: MOTIF.correction, note: "Erreur de compte à la ferme", reference }, "constat");
+      } else if (l.corrige > EPS) {
+        const lot = lotDeRegularisation(base, p.id);
+        if (!lot) throw new ErreurStock(`${p.nom} n'a jamais été à la ferme : vérifie le compte.`);
+        b.mouvement({ type: "inventaire", motif: MOTIF.correction, note: MOTIF.compteSuperieur, article: p.id, lot, emplacement: ferme.id, quantite: l.corrige, reference });
+      }
+      if (l.livres > EPS) {
+        b.deplacer(p.id, "marseille", ferme.id, l.livres, null, { motif: `${MOTIF.livraison} (${quand})`, reference });
+      }
+    }
+
+    const encaisse = lireEuros(d.encaisse);
+    const mouvements = b.ecritures.ajouts.Mouvements || [];
+    if (!mouvements.length && encaisse === null) {
+      return { ecritures: null, resultat: { message: "Rien n'a changé", passage: null, avertissements: [] } };
+    }
+    const passage = b.ajout("Passages", {
+      id: idOperation,
+      horodatage,
+      encaisse,
+      encaisseLe: encaisse === null ? null : ctx.maintenant,
+      prix: prixFiges(lignes.map((l) => l.produit.id), ctx.prix),
+      note: texteLibre(d.note, "Note", 300),
+      annule: false,
+    });
+    const details = lignes.map((l) =>
+      b.ajout("PassagesDetail", {
+        passage: idOperation,
+        article: l.produit.id,
+        attendu: l.attendu,
+        compte: l.reste,
+        retire: l.perdus,
+        ajoute: l.livres,
+        vendu: l.vendu,
+        corrige: l.corrige,
+      })
+    );
+    b.verifier();
+    const resultat = resultatFerme(passage, details, b.idx.articles);
+    // Aperçu : le récapitulatif avant validation, sans rien écrire
+    if (d.apercu === true) return { ecritures: null, resultat: Object.assign(resultat, { message: "Aperçu de la mise à jour", apercu: true }) };
+    return { ecritures: b.ecritures, resultat };
+  }
+
+  /** « 12,5 € » */
+  const eurosFr = (n) => `${String(centimes(n)).replace(".", ",")} €`;
+
+  /** stock.encaissement sans passage (lot 7) : une ligne « Passages » sans détail, avec le montant. */
+  function planifierEncaissementSeul(base, d, ctx, idOperation) {
+    const montant = lireEuros(d.montant);
+    if (montant === null || montant <= 0) throw new ErreurStock("Indique le montant encaissé.");
+    const passage = {
+      id: idOperation,
+      horodatage: lireHorodatage(d.horodatage, ctx),
+      encaisse: montant,
+      encaisseLe: ctx.maintenant,
+      prix: 0,
+      note: texteLibre(d.note, "Note", 300),
+      annule: false,
+    };
+    return { ecritures: { ajouts: { Passages: [passage] }, majs: {} }, resultat: { message: `Encaissement enregistré · ${eurosFr(montant)}` } };
+  }
+
+  /**
+   * Caisse de la ferme (lot 7), depuis le début : ventes attendues (Σ vendus × prix figé, anciens
+   * passages compris), encaissé, et solde = attendu − encaissé.
+   */
+  function caisse(base) {
+    const passages = base.passages.filter((p) => !p.annule).map((p) => resumePassage(p, base.details));
+    const attendu = centimes(passages.reduce((s, p) => s + p.attendu, 0));
+    const encaisse = centimes(passages.reduce((s, p) => s + (p.encaisse || 0), 0));
+    return { vendus: arrondi(passages.reduce((s, p) => s + p.vendus, 0)), attendu, encaisse, solde: centimes(attendu - encaisse) };
+  }
+
+  function planifierEncaissement(base, d, ctx, idOperation) {
+    if (d.passage === undefined || d.passage === null || d.passage === "") return planifierEncaissementSeul(base, d, ctx, idOperation);
     const passage = base.passages.find((p) => p.id === d.passage);
     if (!passage) throw new ErreurStock("Passage introuvable.");
     if (passage.annule) throw new ErreurStock("Ce passage est annulé.");
@@ -1371,7 +1696,8 @@ const StockRegles = (() => {
 
   /**
    * Disponible pour le site, par produit fini : stock physique des lots non bloqués − réservations
-   * ouvertes − réserve hors site. Les préparations n'y entrent jamais.
+   * ouvertes (anciennes commandes : les commandes « sortie » sont déjà dans le stock) − réserve hors
+   * site. Les préparations n'y entrent jamais.
    */
   function disponibles(base, idx) {
     const index = idx || indexer(base);
@@ -1421,20 +1747,76 @@ const StockRegles = (() => {
     return Object.keys(quantites).find((id) => quantites[id] > 0 && quantites[id] > (dispo[id] || 0) + EPS) || null;
   }
 
-  /** Une ligne « Reservations » par produit commandé. */
-  function reservationsCommande(commande, quantites, horodatage) {
+  /** Une ligne « Reservations » par produit commandé (statut « ouverte » : anciennes commandes, avant le lot 7). */
+  function reservationsCommande(commande, quantites, horodatage, statut, emplacement) {
     return Object.keys(quantites)
       .filter((id) => quantites[id] > 0)
-      .map((id) => ({ commande, horodatage, article: id, sachets: quantites[id], statut: "ouverte", statutLe: horodatage, emplacement: "" }));
+      .map((id) => ({ commande, horodatage, article: id, sachets: quantites[id], statut: statut || "ouverte", statutLe: horodatage, emplacement: emplacement || "" }));
   }
 
-  /** Remise au client (sortie du stock) ou annulation (les sachets sont libérés). */
+  /** Opération de sortie d'une commande du site (lot 7) : pas besoin de colonne de lien. */
+  const operationCommande = (commande) => `cmd-${commande}`;
+  const estOperationCommande = (operation) => /^cmd-D-\d+$/.test(String(operation));
+
+  /**
+   * Lot 7, commande validée avec STOCK_ACTIF : contrôle du disponible, puis sortie immédiate des
+   * sachets (Marseille d'abord, ordre des DDM, lots bloqués exclus) et une ligne « Reservations »
+   * par produit au statut « sortie ». Renvoie { manque } si un produit dépasse le disponible.
+   * Opération déjà écrite (rejeu) : rien n'est réécrit.
+   */
+  function planifierSortieCommande(base, commande, quantites, ctx) {
+    const idOperation = operationCommande(commande);
+    if (base.mouvements.some((m) => m.operation === idOperation)) return { ecritures: null, manque: null };
+    const manque = produitEnManque(base, quantites);
+    if (manque) return { ecritures: null, manque };
+    const b = nouveauBrouillon(base, ctx, idOperation, ctx.maintenant);
+    const sites = emplacementsSite(base).sort((x, y) => (x === "marseille" ? -1 : y === "marseille" ? 1 : 0));
+    Object.keys(quantites).forEach((id) => {
+      const a = b.article(id);
+      let reste = lireQuantiteOuZero(quantites[id], a);
+      sites.forEach((e) => {
+        if (reste <= EPS) return;
+        const libre = b.lotsDisponibles(a.id, e).filter((l) => !b.estBloque(l.id)).reduce((s, l) => s + b.quantite(l.id, e), 0);
+        const prise = arrondi(Math.min(reste, libre));
+        if (prise <= EPS) return;
+        b.sortir(a.id, e, prise, null, { type: "sortie", motif: `Commande ${commande}`, reference: commande });
+        reste = arrondi(reste - prise);
+      });
+      if (reste > EPS) throw new ErreurStock(`Stock insuffisant : ${a.nom} à Marseille.`);
+    });
+    b.verifier();
+    (b.ecritures.ajouts.Reservations = []).push(...reservationsCommande(commande, quantites, ctx.maintenant, "sortie", sites[0] || "marseille"));
+    return { ecritures: b.ecritures, manque: null };
+  }
+
+  /** Lignes actives de l'opération de sortie d'une commande, marquées annulées (les sachets reviennent sur leurs lots). */
+  function annulerSortieCommande(base, commande, ctx) {
+    return base.mouvements
+      .filter((m) => m.operation === operationCommande(commande) && !m.annule)
+      .map((m) => ({ ligne: m._ligne, champs: { annule: true, annuleLe: ctx.maintenant } }));
+  }
+
+  /**
+   * Remise au client ou annulation. Commande « sortie » (lot 7) : remise sans mouvement, ou
+   * annulation de l'opération cmd-D-xxxx. Commande « ouverte » (ancienne) : sortie du stock à la
+   * remise, ou sachets libérés.
+   */
   function planifierCommande(base, d, ctx, idOperation) {
     const commande = typeof d.commande === "string" && /^D-\d{4,6}$/.test(d.commande) ? d.commande : "";
     if (!commande) throw new ErreurStock("N° de commande invalide.");
     if (!["remise", "annulee"].includes(d.decision)) throw new ErreurStock("Choisis « remise au client » ou « annulée ».");
     const lignes = base.reservations.filter((r) => r.commande === commande);
     if (!lignes.length) throw new ErreurStock(`Aucune réservation pour la commande ${commande}.`);
+    const sorties = lignes.filter((r) => r.statut === "sortie");
+    if (sorties.length) {
+      const majs = { Reservations: sorties.map((r) => ({ ligne: r._ligne, champs: { statut: d.decision, statutLe: ctx.maintenant } })) };
+      if (d.decision === "remise") {
+        // Les sachets sont déjà sortis : aucun mouvement, seule la case « Livrée » est cochée
+        return { ecritures: { ajouts: {}, majs, livree: commande }, resultat: { message: `Commande ${commande} remise au client` } };
+      }
+      majs.Mouvements = annulerSortieCommande(base, commande, ctx);
+      return { ecritures: { ajouts: {}, majs }, resultat: { message: `Commande ${commande} annulée : les sachets sont revenus en stock` } };
+    }
     const message = d.decision === "remise" ? `Commande ${commande} remise au client` : `Réservation de la commande ${commande} annulée`;
     const ouvertes = lignes.filter((r) => r.statut === "ouverte");
     if (!ouvertes.length) {
@@ -1476,9 +1858,15 @@ const StockRegles = (() => {
       Mouvements: actives.map((m) => ({ ligne: m._ligne, champs: { annule: true, annuleLe: ctx.maintenant } })),
     };
     if (passage && !passage.annule) majs.Passages = [{ ligne: passage._ligne, champs: { annule: true } }];
-    // Remise au client annulée : la réservation redevient ouverte
     const remise = actives.find((m) => m.type === "sortie" && /^Commande D-/.test(m.motif));
-    if (remise) {
+    if (estOperationCommande(operation)) {
+      // Lot 7 : sortie d'une commande annulée depuis le journal, même effet que « Annulée »
+      const commande = operation.slice(4);
+      majs.Reservations = base.reservations
+        .filter((r) => r.commande === commande && (r.statut === "sortie" || r.statut === "remise"))
+        .map((r) => ({ ligne: r._ligne, champs: { statut: "annulee", statutLe: ctx.maintenant } }));
+    } else if (remise) {
+      // Ancienne remise au client annulée : la réservation redevient ouverte
       majs.Reservations = base.reservations
         .filter((r) => r.commande === remise.reference && r.statut === "remise")
         .map((r) => ({ ligne: r._ligne, champs: { statut: "ouverte", statutLe: ctx.maintenant, emplacement: "" } }));
@@ -1591,10 +1979,27 @@ const StockRegles = (() => {
 
   /* ---------- Lectures : état, fiche lot, journal, rapprochement ---------- */
 
-  /** Mouvements groupés par opération, les plus récentes d'abord (date et heure de l'opération, qui
-      peut être saisie après coup ; à égalité, la dernière saisie d'abord). */
+  /** Lignes « Passages » non annulées ou non, avec leur résumé, par id. */
+  function resumesPassages(base) {
+    return new Map(base.passages.map((p) => [p.id, resumePassage(p, base.details)]));
+  }
+
+  /** État d'une commande du site pour le journal : « a-livrer », « livree » ou « annulee ». */
+  function etatCommande(base, commande) {
+    const lignes = base.reservations.filter((r) => r.commande === commande);
+    if (lignes.some((r) => r.statut === "sortie" || r.statut === "ouverte")) return "a-livrer";
+    if (lignes.some((r) => r.statut === "remise")) return "livree";
+    if (lignes.length) return "annulee";
+    return "livree"; // ancienne remise sans réservation
+  }
+
+  /**
+   * Mouvements groupés par opération, les plus récentes d'abord (date et heure de l'opération, qui
+   * peut être saisie après coup ; à égalité, la dernière saisie d'abord). Les lignes « Passages »
+   * sans mouvement (encaissement seul, mise à jour sans changement de stock) y figurent aussi.
+   */
   function grouperOperations(mouvements, idx, base) {
-    const passages = new Set(base.passages.map((p) => p.id));
+    const resumes = resumesPassages(base);
     const groupes = new Map();
     for (const m of mouvements) {
       let g = groupes.get(m.operation);
@@ -1616,13 +2021,41 @@ const StockRegles = (() => {
         annuleLe: m.annuleLe || null,
       });
     }
+    // Encaissements seuls et mises à jour de la ferme sans mouvement : depuis le plus ancien mouvement affiché
+    const depuis = mouvements.length ? Math.min.apply(null, mouvements.map((m) => m.horodatage || 0)) : 0;
+    const passagesSeuls = base.passages.filter(
+      (p) => !groupes.has(p.id) && (mouvements.length === base.mouvements.length || (p.horodatage || 0) >= depuis)
+    );
+    const groupesPassages = passagesSeuls.map((p) => ({
+      operation: p.id,
+      horodatage: p.horodatage,
+      note: p.note || "",
+      reference: "",
+      lignes: [],
+      annuleSeul: !!p.annule,
+    }));
     return Array.from(groupes.values())
-      .map((g, rang) => Object.assign(g, {
-        genre: genreOperation(g.lignes, passages.has(g.operation)),
-        motif: g.lignes[0].motif,
-        annule: g.lignes.every((l) => l.annule),
-        rang,
-      }))
+      .concat(groupesPassages)
+      .map((g, rang) => {
+        const resume = resumes.get(g.operation);
+        const genre = g.lignes.length ? genreOperation(g.lignes, resume ? resume.genre : "") : resume.genre;
+        const groupe = Object.assign(g, {
+          genre,
+          motif: g.lignes.length ? g.lignes[0].motif : "",
+          annule: g.lignes.length ? g.lignes.every((l) => l.annule) : !!g.annuleSeul,
+          rang,
+        });
+        delete groupe.annuleSeul;
+        if (resume) {
+          // Ventes à la ferme et caisse (Atelier seulement, jamais dans stock.dispo)
+          groupe.passage = { vendus: resume.vendus, attendu: resume.attendu, encaisse: resume.encaisse, lignes: resume.lignes };
+        }
+        if (genre === "commande") {
+          groupe.commande = g.reference;
+          groupe.etat = estOperationCommande(g.operation) ? etatCommande(base, g.reference) : "livree";
+        }
+        return groupe;
+      })
       .sort((a, b) => (b.horodatage || 0) - (a.horodatage || 0) || b.rang - a.rang)
       .map((g) => {
         delete g.rang;
@@ -1630,31 +2063,60 @@ const StockRegles = (() => {
       });
   }
 
-  /** Passages non annulés, du plus ancien au plus récent : période, vendus, attendu, encaissé, écarts. */
+  /**
+   * Caisse de la ferme, ligne par ligne, du plus ancien au plus récent : mises à jour (ventes
+   * constatées) et encaissements non annulés, avec le solde progressif (attendu − encaissé).
+   */
   function rapprochement(base) {
-    let cumul = 0;
+    let solde = 0;
     let precedent = null;
     return base.passages
       .filter((p) => !p.annule)
       .sort((a, b) => a.horodatage - b.horodatage)
       .map((p) => {
         const r = resumePassage(p, base.details);
-        if (r.ecart !== null) cumul = centimes(cumul + r.ecart);
+        solde = centimes(solde + r.attendu - (r.encaisse || 0));
         r.depuis = precedent;
-        r.ecartCumule = cumul;
-        precedent = p.horodatage;
+        r.solde = solde;
+        if (r.lignes.length) precedent = p.horodatage;
         return r;
       });
   }
 
-  function reservationsOuvertes(base) {
+  /**
+   * Commandes à livrer : « sortie » (lot 7, sachets déjà sortis de Marseille, avec leurs n° de lot)
+   * et « ouverte » (anciennes, rien n'est encore sorti).
+   */
+  function reservationsOuvertes(base, idx) {
+    const index = idx || indexer(base);
     const parCommande = new Map();
     base.reservations.forEach((r) => {
-      if (r.statut !== "ouverte") return;
-      if (!parCommande.has(r.commande)) parCommande.set(r.commande, { commande: r.commande, horodatage: r.horodatage, produits: [] });
-      parCommande.get(r.commande).produits.push({ article: r.article, sachets: r.sachets });
+      if (r.statut !== "ouverte" && r.statut !== "sortie") return;
+      if (!parCommande.has(r.commande)) {
+        parCommande.set(r.commande, { commande: r.commande, horodatage: r.horodatage, statut: r.statut, produits: [] });
+      }
+      const lots = r.statut !== "sortie"
+        ? []
+        : base.mouvements
+          .filter((m) => !m.annule && m.operation === operationCommande(r.commande) && m.article === r.article)
+          .map((m) => (index.lots.has(m.lot) ? index.lots.get(m.lot).numero : ""))
+          .filter((n, i, liste) => n && liste.indexOf(n) === i);
+      parCommande.get(r.commande).produits.push({ article: r.article, sachets: r.sachets, lots });
     });
     return Array.from(parCommande.values());
+  }
+
+  /** N° de lot déjà connus des matières et emballages, les plus récents d'abord (20 par article). */
+  function numerosMatieres(base) {
+    const parArticle = {};
+    base.lots
+      .filter((l) => l.categorie === "matiere" || l.categorie === "emballage")
+      .sort((x, y) => (y.creeLe || 0) - (x.creeLe || 0) || comparer(String(y.fabrication || ""), String(x.fabrication || "")))
+      .forEach((l) => {
+        const liste = (parArticle[l.article] = parArticle[l.article] || []);
+        if (liste.length < 20 && !liste.includes(l.numero)) liste.push(l.numero);
+      });
+    return parArticle;
   }
 
   /** État de l'Atelier : catalogue, lots et quantités, réservations ouvertes, 300 derniers mouvements, passages. */
@@ -1672,9 +2134,11 @@ const StockRegles = (() => {
       emplacements: base.emplacements.map(sansLigne),
       lots,
       stock,
-      reservations: reservationsOuvertes(base),
+      reservations: reservationsOuvertes(base, idx),
       operations: grouperOperations(recents, idx, base),
       passages: rapprochement(base),
+      caisse: caisse(base),
+      numerosMatieres: numerosMatieres(base),
       disponibles: disponibles(base, idx),
       statuts: statutsSite(base, ctx.idsSite),
       recettes: recettesActives(base),
@@ -1857,7 +2321,7 @@ const StockRegles = (() => {
       });
     });
 
-    // Commandes du site remises avec un lot concerné
+    // Commandes du site avec un lot concerné : remises, ou sorties dès la validation (lot 7)
     const parCommande = new Map();
     mouvements.forEach((m) => {
       if (m.type !== "sortie" || !/^Commande D-\d+/.test(m.motif)) return;
@@ -1869,8 +2333,9 @@ const StockRegles = (() => {
     });
     const clients = Array.from(parCommande.values()).sort((x, y) => x.remiseLe - y.remiseLe);
 
-    // Ventes constatées à la ferme, par période entre deux passages
-    const passages = base.passages.filter((p) => !p.annule).sort((x, y) => x.horodatage - y.horodatage);
+    // Ventes constatées à la ferme, par période entre deux mises à jour (les encaissements seuls n'en sont pas)
+    const avecDetail = new Set(base.details.map((x) => x.passage));
+    const passages = base.passages.filter((p) => !p.annule && avecDetail.has(p.id)).sort((x, y) => x.horodatage - y.horodatage);
     const parPassage = new Map();
     mouvements.forEach((m) => {
       if (m.type !== "sortie" || m.emplacement !== "ferme" || String(m.motif).indexOf(MOTIF.venteConstatee) !== 0) return;
@@ -1888,7 +2353,7 @@ const StockRegles = (() => {
           passage: g.passage,
           depuis,
           jusque,
-          libelle: depuis ? `entre le passage du ${ctx.heure(depuis)} et celui du ${ctx.heure(jusque)}` : `jusqu'au passage du ${ctx.heure(jusque)}`,
+          libelle: depuis ? `entre la mise à jour du ${ctx.heure(depuis)} et celle du ${ctx.heure(jusque)}` : `jusqu'à la mise à jour du ${ctx.heure(jusque)}`,
           sachets: g.sachets,
           lots: Object.keys(g.lots).map((numero) => ({ numero, sachets: g.lots[numero] })),
         };
@@ -1906,9 +2371,9 @@ const StockRegles = (() => {
       remis: somme((x) => x.sorties.Commande || 0),
       clients: clients.length,
       ferme: somme((x) => x.sorties[MOTIF.venteConstatee] || 0),
-      ventes: somme((x) => x.sorties.Vente || 0),
+      ventes: somme((x) => MOTIFS_VENTE.reduce((s, k) => s + (x.sorties[k] || 0), 0)),
       offertsPerdus: somme((x) =>
-        Object.keys(x.sorties).reduce((s, k) => s + (["Commande", MOTIF.venteConstatee, "Vente"].includes(k) ? 0 : x.sorties[k]), 0)
+        Object.keys(x.sorties).reduce((s, k) => s + (["Commande", MOTIF.venteConstatee].concat(MOTIFS_VENTE).includes(k) ? 0 : x.sorties[k]), 0)
       ),
     };
     const n = (q, un, plusieurs) => `${nombreFr(q)} ${q >= 2 ? plusieurs : un}`;
@@ -1963,11 +2428,30 @@ const StockRegles = (() => {
     return { du, au, lignes };
   }
 
-  /** Journal par page, avec recherche (n° de lot, article, note) et filtre par genre d'opération. */
+  /**
+   * Filtres groupés du journal (lot 7). Une opération peut figurer dans deux filtres : une mise à
+   * jour de la ferme avec des pertes est une vente et une perte.
+   */
+  const estVenteDirecte = (o) => o.genre === "sortie" && MOTIFS_VENTE.includes(o.motif);
+  const avecEncaisse = (o) => !!o.passage && typeof o.passage.encaisse === "number";
+  const FILTRES_JOURNAL = {
+    productions: (o) => ["production", "reception", "reprise"].includes(o.genre),
+    livraisons: (o) => ["livraison", "envoi", "transfert"].includes(o.genre),
+    ventes: (o) => ["commande", "ferme", "passage"].includes(o.genre) || estVenteDirecte(o),
+    pertes: (o) =>
+      ["correction", "inventaire"].includes(o.genre) ||
+      (o.genre === "sortie" && !estVenteDirecte(o)) ||
+      (["ferme", "passage"].includes(o.genre) && o.lignes.some((l) => l.motif === MOTIF.perte || l.type === "inventaire")),
+    caisse: (o) => o.genre === "encaissement" || avecEncaisse(o),
+  };
+
+  /** Journal par page, avec recherche (n° de lot, article, note) et filtre groupé ou par genre d'opération. */
   function journal(base, d) {
     const idx = indexer(base);
     let operations = grouperOperations(base.mouvements, idx, base);
     const genre = typeof d.genre === "string" ? d.genre : "";
+    const filtre = typeof d.filtre === "string" && Object.prototype.hasOwnProperty.call(FILTRES_JOURNAL, d.filtre) ? FILTRES_JOURNAL[d.filtre] : null;
+    if (filtre) operations = operations.filter(filtre);
     if (genre) operations = operations.filter((o) => o.genre === genre);
     const recherche = normaliser(typeof d.recherche === "string" ? d.recherche : "");
     if (recherche) {
@@ -1992,13 +2476,22 @@ const StockRegles = (() => {
   function resultatPrecedent(base, idOperation) {
     const articles = new Map(base.articles.map((a) => [a.id, a]));
     const passage = base.passages.find((p) => p.id === idOperation);
-    if (passage) return resultatPassage(passage, base.details, articles);
+    if (passage) {
+      const resume = resumePassage(passage, base.details);
+      // Lot 7 : encaissement seul, puis mise à jour de la ferme ; sinon passage d'avant le lot 7
+      if (resume.genre === "encaissement") return { message: `Encaissement enregistré · ${eurosFr(resume.encaisse || 0)}` };
+      if (resume.genre !== "passage") return resultatFerme(passage, base.details, articles);
+      return resultatPassage(passage, base.details, articles);
+    }
     const lots = new Map(base.lots.map((l) => [l.id, l]));
     const blocages = (base.blocages || []).filter((b) => String(b.id).indexOf(`${idOperation}-`) === 0);
     if (blocages.length) return { message: messageBlocage(blocages, lots) };
     const lignes = base.mouvements.filter((m) => m.operation === idOperation);
     if (!lignes.length) return null;
-    return { message: messageOperation(lignes, lots) };
+    // Stock « après » : celui d'aujourd'hui (l'opération y est déjà)
+    const idx = indexer(base);
+    const infos = { lots, articles, emplacements: idx.emplacements, valeurApres: (a, e) => lireIndex(idx.parArticle, a, e) };
+    return { message: messageOperation(lignes, infos) };
   }
 
   /* ---------- Production (lot 6) : réglages et plan en cours ---------- */
@@ -2207,7 +2700,12 @@ const StockRegles = (() => {
       case "stock.passage":
         return planifierPassage(base, d, ctx, idOperation);
       case "stock.encaissement":
-        return planifierEncaissement(base, d, ctx);
+        return planifierEncaissement(base, d, ctx, idOperation);
+      // Lot 7 : saisie par valeurs
+      case "stock.valeur":
+        return planifierValeur(base, d, ctx, idOperation);
+      case "stock.ferme":
+        return planifierFerme(base, d, ctx, idOperation);
       case "stock.commande":
         return planifierCommande(base, d, ctx, idOperation);
       case "stock.annuler":
@@ -2267,6 +2765,11 @@ const StockRegles = (() => {
     lirePlanProduction,
     productionActive,
     planifierProduction,
+    // lot 7
+    MOTIFS_BAISSE,
+    caisse,
+    planifierSortieCommande,
+    operationCommande,
   };
 })();
 
@@ -2281,6 +2784,8 @@ const StockClasseur = (() => {
   const LECTURES = ["stock.etat", "stock.dispo", "stock.lot", "stock.journal", "stock.rappel", "stock.registre", "stock.production"];
   const ECRITURES = [
     "stock.operation",
+    "stock.valeur",
+    "stock.ferme",
     "stock.annuler",
     "stock.passage",
     "stock.encaissement",
@@ -2295,7 +2800,7 @@ const StockClasseur = (() => {
   // Lot 6 : écritures de l'onglet Production seul, sans relire le stock ni vider le cache
   const ECRITURES_PRODUCTION = ["stock.production.reglages", "stock.production.plan"];
   // Structure du classeur : à augmenter quand un onglet ou une colonne s'ajoute (créés au premier appel)
-  const VERSION_STRUCTURE = "3";
+  const VERSION_STRUCTURE = "4";
   const TABLES = {
     articles: "Articles",
     emplacements: "Emplacements",
@@ -2757,7 +3262,20 @@ const StockClasseur = (() => {
     return !id;
   }
 
-  return { classeur, lireBase, appliquer, executer, journaliser, preparer };
+  /**
+   * Lot 7 : sortie des sachets d'une commande du site, appelée sous le verrou des commandes.
+   * Renvoie l'id du produit qui manque, ou null une fois les sachets sortis.
+   */
+  function sortirCommande(commande, quantites) {
+    const ss = classeur();
+    const base = lireBase(ss, ["articles", "emplacements", "lots", "mouvements", "reservations", "blocages"]);
+    const { ecritures, manque } = StockRegles.planifierSortieCommande(base, commande, quantites, contexte());
+    if (manque) return manque;
+    appliquer(ss, ecritures);
+    return null;
+  }
+
+  return { classeur, lireBase, appliquer, executer, journaliser, preparer, sortirCommande };
 })();
 
 /* ===================================================================
@@ -2794,21 +3312,19 @@ function stockActif() {
 /**
  * Commandes du site, avec STOCK_ACTIF à « oui » : appelée par enregistrer() (Code.gs), sous son
  * verrou, avant l'écriture de la commande. Refuse la commande si un produit dépasse le disponible
- * de Marseille ; sinon écrit une ligne « Reservations » par produit, avec le n° de commande.
+ * de Marseille ; sinon les sachets sortent tout de suite du stock (opération cmd-D-xxxx) et une
+ * ligne « Reservations » par produit, au statut « sortie », garde la commande à livrer (lot 7).
  */
 function reserverStockCommande(c, id) {
-  const ss = StockClasseur.classeur();
-  const base = StockClasseur.lireBase(ss, ["articles", "emplacements", "mouvements", "reservations", "blocages"]);
   const quantites = {};
   c.lignes.forEach((l) => {
     if (l.quantite > 0) quantites[l.produit.id] = l.quantite;
   });
-  const manque = StockRegles.produitEnManque(base, quantites);
+  const manque = StockClasseur.sortirCommande(id, quantites);
   if (manque) {
     const produit = c.lignes.find((l) => l.produit.id === manque).produit;
     throw new ErreurCommande(`${produit.nom} est victime de son succès : retire-le de ton panier pour valider ta commande.`);
   }
-  StockClasseur.appliquer(ss, { ajouts: { Reservations: StockRegles.reservationsCommande(id, quantites, Date.now()) } });
 }
 
 /**

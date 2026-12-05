@@ -61,16 +61,33 @@ export interface Operation {
   note: string;
   reference: string;
   annule: boolean;
+  /** Vide pour un encaissement seul (lot 7). */
   lignes: LigneOperation[];
+  /** Mise à jour de la ferme, passage ou encaissement : ventes et caisse (Atelier seulement). */
+  passage?: { vendus: number; attendu: number; encaisse: number | null; lignes: LignePassage[] };
+  /** Commande du site : n° et état (lot 7). */
+  commande?: string;
+  etat?: "a-livrer" | "livree" | "annulee";
 }
 
 export interface Reservation {
   commande: string;
   horodatage: number;
+  /** « sortie » : sachets déjà sortis de Marseille (lot 7) ; « ouverte » : ancienne commande, rien n'est sorti. */
+  statut: "ouverte" | "sortie";
   prenom: string;
   secteur: string;
   creneau: string;
-  produits: { article: string; sachets: number }[];
+  /** `lots` : n° des lots sortis (commande « sortie »). */
+  produits: { article: string; sachets: number; lots: string[] }[];
+}
+
+/** Caisse de la ferme (lot 7) : depuis le début, solde = attendu − encaissé. */
+export interface Caisse {
+  vendus: number;
+  attendu: number;
+  encaisse: number;
+  solde: number;
 }
 
 export interface Etat {
@@ -90,8 +107,12 @@ export interface Etat {
   recettes: Record<string, Recette>;
   /** Id des lots bloqués. */
   bloques: string[];
-  /** Passages à la ferme non annulés, du plus ancien au plus récent (rapprochement de caisse). */
+  /** Mises à jour de la ferme, anciens passages et encaissements non annulés, du plus ancien au plus récent. */
   passages: Passage[];
+  /** Lot 7 : caisse de la ferme. */
+  caisse: Caisse;
+  /** Lot 7 : n° de lot déjà connus des matières et emballages, les plus récents d'abord. */
+  numerosMatieres: Record<string, string[]>;
 }
 
 export interface LignePassage {
@@ -100,8 +121,10 @@ export interface LignePassage {
   compte: number;
   retire: number;
   ajoute: number;
-  /** attendu − compté ; négatif si le compte dépasse le stock attendu. */
+  /** Ventes constatées ; négatif pour un ancien passage dont le compte dépassait le stock attendu. */
   vendu: number;
+  /** Lot 7 : correction (erreur de compte, ±) ; null pour un passage d'avant le lot 7. */
+  corrige: number | null;
   prix: number;
   montant: number;
 }
@@ -116,12 +139,13 @@ export interface Passage {
   vendus: number;
   /** Chiffre d'affaires attendu, en euros. */
   attendu: number;
-  /** null : « à compléter ». */
+  /** null : rien d'encaissé avec cette ligne. */
   encaisse: number | null;
-  ecart: number | null;
-  /** Rapprochement seulement : passage précédent et écart cumulé. */
+  /** « ferme », « livraison », « encaissement » (lot 7), ou « passage » (ancien). */
+  genre: "ferme" | "livraison" | "encaissement" | "passage";
+  /** Caisse seulement : mise à jour précédente et solde progressif (attendu − encaissé). */
   depuis?: number | null;
-  ecartCumule?: number;
+  solde?: number;
 }
 
 export interface ResultatPassage {
@@ -261,30 +285,18 @@ export interface ResultatEcriture {
 export type Feuille =
   | { type: "article"; id: string }
   | { type: "lot"; id: string }
-  | {
-      type: "production";
-      article?: string;
-      quantite?: number;
-      retour?: boolean;
-      /** Lot 6 : ouverte depuis le plan de production. */
-      sachets?: number;
-      fabrication?: string;
-      note?: string;
-      emplacement?: string;
-    }
-  | { type: "reception"; article?: string; quantite?: number; emplacement?: string; retour?: boolean }
-  | { type: "sortie" }
-  | { type: "envoi" }
-  | { type: "arrivee" }
-  | { type: "transfert" }
-  | { type: "inventaire" }
-  | { type: "lotAction"; id: string; mode: "sortie" | "transfert" }
+  /** Lot 7 : nouveau stock de Marseille ; `valeur`, `fabrication`, `note` : production planifiée (lot 6). */
+  | { type: "marseille"; article: string; valeur?: number; fabrication?: string; note?: string; retour?: boolean }
+  /** Lot 7 : stock de la ferme d'un produit. */
+  | { type: "ferme"; article: string }
+  | { type: "passageFerme" }
+  | { type: "caisse" }
+  | { type: "encaissement" }
+  | { type: "lotAction"; id: string; mode: "sortie" | "livraison" }
   | { type: "articleEdition"; id?: string }
   | { type: "emplacementEdition"; id?: string }
   | { type: "blocage"; lot: string; decision: "bloque" | "leve"; tous?: string[] }
   | { type: "rappel"; lot: string }
-  | { type: "nouveauPassage" }
-  | { type: "passage"; id: string }
   | { type: "commande"; id: string }
   // Lot 6 : production planifiée
   | { type: "enregistrerProduction"; lignes: LotPlanifie[] }
@@ -300,4 +312,4 @@ export interface LotPlanifie {
 }
 
 /** Vues de l'Atelier (barre du bas, en-tête). */
-export type Vue = "stock" | "saisir" | "ferme" | "commandes" | "journal" | "reglages" | "production";
+export type Vue = "stock" | "commandes" | "journal" | "reglages" | "production";
