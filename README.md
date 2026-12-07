@@ -40,9 +40,10 @@ et ouvre `http://localhost:8888`.
 
 ## Photos des produits
 
-1. Dépose la photo, en JPEG ou PNG, dans `photos-originales/` (hors du dépôt) sous le nom `{id}-{n}.jpg`, ex. `lune-1.jpg` : n° 1 = photo de la carte, 2 et suivants = photos de la pop-up.
-2. Lance `npm run photos` : il crée `{id}-{n}-600.webp` et `-1200.webp` dans `src/assets/produits/`, recadrés en 4:3, sans aucune métadonnée (ni position GPS), et affiche leur poids.
-3. Vérifie avec `npm run dev`, puis commite les `.webp`. Pour retirer une photo, supprime ses deux `.webp` ; un produit sans photo garde son emoji.
+1. Dépose la photo, en JPEG ou PNG, dans `photos-originales/` (hors du dépôt) sous le nom `{id}-{n}.jpg` ou `{id}-{n}.png`, ex. `lune-1.jpg` : n° 1 = photo de la carte, 2 et suivants = photos de la pop-up.
+2. Lance `npm run photos` : il crée `{id}-{n}-600.webp` et `-1200.webp` dans `src/assets/produits/`, au format 4:3, sans aucune métadonnée (ni position GPS), et affiche leur poids. Une photo classique (JPEG) est recadrée en 4:3. Un PNG détouré (fond transparent) n'est jamais recadré : le produit entier est centré dans le cadre avec une marge transparente d'environ 6 %, et le fond reste transparent.
+3. Pour ne traiter que certains produits : `npm run photos -- montagne-bouchees foret-bouchees`. Les `.webp` des autres produits ne changent pas.
+4. Vérifie avec `npm run dev`, puis commite les `.webp`. Pour retirer une photo, supprime ses deux `.webp` ; un produit sans photo garde son emoji.
 
 ## Secrets
 

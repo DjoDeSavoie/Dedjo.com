@@ -17,6 +17,11 @@ import { ALL_PRODUCTS } from "@/lib/catalog";
 const ALT: Record<string, string> = {
   "lune-2": "Un brunch vu du dessus : La Lune garnie de fromage fondu, une Cabosse et un café",
   "cabosse-1": "Deux Cabosses l'une sur l'autre, celle du bas coupée sur son feuilletage et ses barres de chocolat",
+  "montagne-bouchees-1": "Huit bouchées La Montagne crues disposées en fleur",
+  "montagne-bouchees-2": "Deux bouchées La Montagne crues vues de côté, le reblochon roulé dans la pâte feuilletée",
+  "montagne-bouchees-3": "Une bouchée La Montagne cuite, le feuilletage doré et le reblochon fondu",
+  "foret-bouchees-1": "Bouchées La Forêt crues, carrés de pâte feuilletée fermés à la main",
+  "foret-bouchees-2": "Quatre bouchées La Forêt cuites, bien dorées",
 };
 
 export interface Photo {
