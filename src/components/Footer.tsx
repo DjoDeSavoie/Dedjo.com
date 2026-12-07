@@ -4,6 +4,7 @@ import Logo from "./Logo";
 import { LIENS_LEGAUX } from "@/lib/legal";
 import { CHEMIN_BOUCHEES, CHEMIN_GUIDE, CHEMIN_MARSEILLE, CHEMIN_SAVOIE } from "@/lib/fiches";
 import { BORDURE_PRODUIT } from "@/lib/bordures";
+import { LIEN_FICHE_GOOGLE } from "@/lib/avis";
 
 const lienPied = "inline-block py-3 text-muted-foreground underline underline-offset-2 hover:text-foreground";
 
@@ -85,6 +86,14 @@ const Footer = () => {
                 Conseils de cuisson
               </Link>
             </p>
+            {/* Lien externe vers la fiche Google, caché si le lien est vide (src/lib/avis.ts) */}
+            {LIEN_FICHE_GOOGLE && (
+              <p>
+                <a href={LIEN_FICHE_GOOGLE} target="_blank" rel="noopener noreferrer" className={lienPied}>
+                  Avis Google
+                </a>
+              </p>
+            )}
           </div>
           <p className="text-muted-foreground text-center text-sm">
             © 2026 Dedjo. Fait avec amour.

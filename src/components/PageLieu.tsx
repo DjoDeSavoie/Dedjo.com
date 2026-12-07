@@ -23,7 +23,7 @@ const LARGEUR = "max-w-5xl mx-auto";
 const MARGES = "px-4 md:px-8";
 
 /** Titre de section (h2) : Young Serif bleu nuit, aligné à gauche. */
-const CLASSE_TITRE = "font-display text-[1.75rem] md:text-[2.125rem] leading-[1.15] text-brand-night text-balance";
+export const CLASSE_TITRE = "font-display text-[1.75rem] md:text-[2.125rem] leading-[1.15] text-brand-night text-balance";
 
 /* ===================================================================
    Mise en page

@@ -4,6 +4,7 @@ import PhotoProduit from "@/components/PhotoProduit";
 import TexteRiche from "@/components/TexteRiche";
 import { Product, ProductLabel } from "@/lib/catalog";
 import { photosDe } from "@/lib/photos";
+import { cn } from "@/lib/utils";
 
 /* Affichage de l'étiquette d'un produit, partagé par la pop-up « Voir les détails »
    (ProductLabelModal.tsx) et par les fiches produits (pages/FicheProduit.tsx). */
@@ -78,6 +79,8 @@ interface PhotosProduitProps {
   /** Largeur affichée (attribut sizes), voir TAILLES_PHOTO. */
   sizes: string;
   className?: string;
+  /** Classes de la zone de chaque photo (voir PhotoProduit), ex. une hauteur fixe dans une carte. */
+  classePhoto?: string;
   /** Vrai : la première photo est chargée tout de suite (photo principale d'une page). */
   prioritaire?: boolean;
 }
@@ -86,7 +89,7 @@ interface PhotosProduitProps {
  * Photos d'un produit : une seule photo telle quelle, ou à partir de deux un carrousel à faire
  * glisser (sans défilement automatique), avec un point par photo. Rien si le produit n'a pas de photo.
  */
-export const PhotosProduit = ({ product, sizes, className, prioritaire = false }: PhotosProduitProps) => {
+export const PhotosProduit = ({ product, sizes, className, classePhoto, prioritaire = false }: PhotosProduitProps) => {
   const photos = photosDe(product.id);
   const [api, setApi] = useState<CarouselApi>();
   const [actuelle, setActuelle] = useState(0);
@@ -109,7 +112,7 @@ export const PhotosProduit = ({ product, sizes, className, prioritaire = false }
       <PhotoProduit
         photo={photos[0]}
         sizes={sizes}
-        className={className}
+        className={cn(className, classePhoto)}
         chargement={prioritaire ? "eager" : "lazy"}
       />
     );
@@ -122,7 +125,8 @@ export const PhotosProduit = ({ product, sizes, className, prioritaire = false }
           <CarouselItem key={photo.n} aria-label={`Photo ${i + 1} sur ${photos.length}`}>
             <PhotoProduit
               photo={photo}
-                    sizes={sizes}
+              sizes={sizes}
+              className={classePhoto}
               chargement={prioritaire && i === 0 ? "eager" : "lazy"}
             />
           </CarouselItem>

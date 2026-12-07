@@ -19,6 +19,12 @@
   to = "/"
   status = 301
 
+# Adresse courte imprimée dans les QR codes (étiquettes, congélateur de la ferme, flyers) : elle mène à la page Google pour laisser un avis. Si Google change le lien, ne modifier que cette ligne.
+[[redirects]]
+  from = "/avis"
+  to = "https://search.google.com/local/writereview?placeid=ChIJWY5PegC_yRIR2dathJyYemk"
+  status = 302
+
 # Application à page unique : chaque page du site (routes de src/App.tsx) sert index.html, et
 # React Router affiche la bonne page ; sans ces règles, ouvrir directement /commande ou /cgv
 # donne une erreur 404. Une règle par page plutôt qu'un « /* » : sous `netlify dev`, « /* »

@@ -13,6 +13,12 @@ import { CHEMIN_BOUCHEES } from "@/lib/fiches";
 import { CLASSE_LIEN } from "./TexteRiche";
 
 
+/** Phrases des cartes de bouchées propres à l'accueil (sinon celle du catalogue). */
+const PHRASES_BOUCHEES: Record<string, string> = {
+  "montagne-bouchees":
+    "Des oignons cuits dans le gras des lardons et du reblochon, à l'étouffée dans une pâte feuilletée croustillante faite à la main.",
+};
+
 const SaltyPastriesSection = () => {
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
   const [modalOpen, setModalOpen] = useState(false);
@@ -84,6 +90,8 @@ const SaltyPastriesSection = () => {
             produits={BOUCHEES}
             statut={statut}
             bordures={BORDURE_PRODUIT}
+            phrases={PHRASES_BOUCHEES}
+            carrousel
             onAjouter={handleAdd}
             onDetails={handleDetails}
           />
