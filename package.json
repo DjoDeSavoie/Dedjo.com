@@ -13,7 +13,8 @@
     "partage": "node scripts/partage.mjs",
     "atelier:local": "node apps-script/tests/serveur-local.mjs",
     "test:atelier": "node --test apps-script/tests/stock.test.mjs netlify/tests/atelier.test.mjs",
-    "test:planification": "node --test --experimental-strip-types src/atelier/planification.test.ts"
+    "test:planification": "node --test --experimental-strip-types src/atelier/planification.test.ts",
+    "test:avis": "node --test --experimental-strip-types src/lib/avis.test.ts"
   },
   "dependencies": {
     "@fontsource-variable/fraunces": "^5.3.0",

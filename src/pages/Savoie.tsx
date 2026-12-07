@@ -1,4 +1,5 @@
 import PageContenu from "@/components/PageContenu";
+import AvisClients from "@/components/AvisClients";
 import {
   BandeauPratique,
   BlocLieu,
@@ -16,6 +17,7 @@ import {
   QuiFaitToutCa,
   SectionTitree,
 } from "@/components/PageLieu";
+import { assezDAvis } from "@/lib/avis";
 import { JOURS_SEMAINE, PRIX_SACHET, SECTEURS, eur } from "@/lib/catalog";
 import { CHEMIN_GUIDE, CHEMIN_MARSEILLE, LIEN_GUIDE } from "@/lib/fiches";
 import { PIZZAS_SALEES, PIZZAS_SUCREES } from "@/lib/pizzas";
@@ -110,6 +112,13 @@ const Savoie = () => {
       <BlocLieu>
         <CarteProduitsCompacte titre={CARTE.titre} note={CARTE.note} />
       </BlocLieu>
+
+      {/* Avis Google : ni bande ni marge tant que moins de deux avis sont à afficher */}
+      {assezDAvis("savoie") && (
+        <BlocLieu fond="clair">
+          <AvisClients lieu="savoie" variante="lieu" />
+        </BlocLieu>
+      )}
 
       <BlocLieu fond="creme">
         <SectionTitree titre={PIZZAS.titre}>
