@@ -38,13 +38,18 @@ const Etoiles = ({ note }: { note: Avis["note"] }) => (
   </p>
 );
 
-/** Bouton secondaire vers Google (même style que « Voir la carte » du haut de l'accueil). */
-const BoutonGoogle = ({ href, children }: { href: string; children: ReactNode }) => (
+/** Bouton vers Google : bleu ciel comme « Commander » avec `bleu`, sinon bordé comme « Voir les produits » du haut de l'accueil. */
+const BoutonGoogle = ({ href, bleu = false, children }: { href: string; bleu?: boolean; children: ReactNode }) => (
   <a
     href={href}
     target="_blank"
     rel="noopener noreferrer"
-    className="inline-flex items-center justify-center min-h-12 bg-card border border-foreground/50 text-foreground px-7 rounded-full font-bold text-center transition-colors hover:bg-foreground/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+    className={cn(
+      "inline-flex items-center justify-center min-h-12 px-7 rounded-full font-bold text-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
+      bleu
+        ? "bg-primary text-primary-foreground hover:bg-primary/90"
+        : "bg-card border border-foreground/50 text-foreground hover:bg-foreground/5",
+    )}
   >
     {children}
   </a>
@@ -96,7 +101,11 @@ const AvisClients = ({ lieu, max = 3, variante = "accueil" }: AvisClientsProps) 
       {(LIEN_FICHE_GOOGLE || LIEN_LAISSER_AVIS) && (
         <div className={cn("mt-6 flex flex-col sm:flex-row gap-3", accueil && "sm:justify-center")}>
           {LIEN_FICHE_GOOGLE && <BoutonGoogle href={LIEN_FICHE_GOOGLE}>Voir tous les avis sur Google</BoutonGoogle>}
-          {LIEN_LAISSER_AVIS && <BoutonGoogle href={LIEN_LAISSER_AVIS}>Laisser un avis</BoutonGoogle>}
+          {LIEN_LAISSER_AVIS && (
+            <BoutonGoogle href={LIEN_LAISSER_AVIS} bleu>
+              Laisser un avis
+            </BoutonGoogle>
+          )}
         </div>
       )}
     </>
