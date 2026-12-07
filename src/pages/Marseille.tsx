@@ -1,4 +1,5 @@
 import PageContenu from "@/components/PageContenu";
+import AvisClients from "@/components/AvisClients";
 import {
   BandeauPratique,
   BlocLieu,
@@ -24,6 +25,7 @@ import {
   eur,
   pluralize,
 } from "@/lib/catalog";
+import { assezDAvis } from "@/lib/avis";
 import { CHEMIN_GUIDE, CHEMIN_SAVOIE, LIEN_GUIDE } from "@/lib/fiches";
 import { useMetaPage } from "@/lib/seo";
 
@@ -113,6 +115,13 @@ const Marseille = () => {
       <BlocLieu>
         <CarteProduitsCompacte titre={CARTE} avecStatut />
       </BlocLieu>
+
+      {/* Avis Google : ni bande ni marge tant que moins de deux avis sont à afficher */}
+      {assezDAvis("marseille") && (
+        <BlocLieu fond="creme">
+          <AvisClients lieu="marseille" variante="lieu" />
+        </BlocLieu>
+      )}
 
       <BlocLieu>
         <div className="grid gap-12 md:grid-cols-[1fr_1.4fr] md:gap-16">

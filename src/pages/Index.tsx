@@ -5,6 +5,7 @@ import Hero from "@/components/Hero";
 import ProductShowcaseSection from "@/components/ProductShowcaseSection";
 import SweetProductsSection from "@/components/SweetProductsSection";
 import SaltyPastriesSection from "@/components/SaltyPastriesSection";
+import AvisClients from "@/components/AvisClients";
 import PizzasSection from "@/components/PizzasSection";
 import NewsletterSection from "@/components/NewsletterSection";
 import HistoireSection from "@/components/HistoireSection";
@@ -64,6 +65,8 @@ const Index = () => {
       <ProductShowcaseSection />
       <SweetProductsSection />
       <SaltyPastriesSection />
+      {/* Fond clair, entre le bleu des feuilletés et l'ivoire des pizzas ; rien sous deux avis */}
+      <AvisClients />
       <PizzasSection />
       <NewsletterSection />
       <HistoireSection />

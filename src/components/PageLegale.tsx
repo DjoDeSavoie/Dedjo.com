@@ -1,5 +1,5 @@
 import { ReactNode, useEffect } from "react";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { ArrowLeft } from "lucide-react";
 import Navbar from "./Navbar";
 import Footer from "./Footer";
@@ -13,10 +13,24 @@ interface PageLegaleProps {
 
 /** Mise en page des pages légales : même en-tête et même pied de page que le reste du site. */
 const PageLegale = ({ titre, sousTitre, children }: PageLegaleProps) => {
-  // Arrivée depuis un lien en bas de page : on commence en haut
+  const { hash } = useLocation();
+
+  // Arrivée depuis un lien en bas de page : on commence en haut. Avec une ancre
+  // (ex. /mentions-legales#avis) : aller à l'article une fois les polices chargées, pour que
+  // la mise en page ne bouge plus après le saut (comme l'accueil)
   useEffect(() => {
-    window.scrollTo(0, 0);
-  }, []);
+    if (!hash) {
+      window.scrollTo(0, 0);
+      return;
+    }
+    let cancelled = false;
+    document.fonts.ready.then(() => {
+      if (!cancelled) document.getElementById(decodeURIComponent(hash.slice(1)))?.scrollIntoView();
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [hash]);
 
   return (
     <div className="min-h-screen bg-background">
@@ -42,8 +56,8 @@ const PageLegale = ({ titre, sousTitre, children }: PageLegaleProps) => {
 };
 
 /** Une section numérotée ou titrée d'une page légale. */
-export const Article = ({ titre, children }: { titre: string; children: ReactNode }) => (
-  <section className="space-y-3">
+export const Article = ({ titre, id, children }: { titre: string; id?: string; children: ReactNode }) => (
+  <section id={id} className="space-y-3 scroll-mt-24">
     <h2 className="font-display text-2xl text-foreground">{titre}</h2>
     {children}
   </section>

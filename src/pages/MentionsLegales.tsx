@@ -1,5 +1,6 @@
 import PageLegale, { Article, LienInterne, Liste } from "@/components/PageLegale";
 import { CREDITS, EDITEUR, HEBERGEUR, MARQUE } from "@/lib/legal";
+import { DUREE_AFFICHAGE_MOIS, LIEN_FICHE_GOOGLE } from "@/lib/avis";
 import { useMetaPage } from "@/lib/seo";
 
 const MentionsLegales = () => {
@@ -49,6 +50,41 @@ const MentionsLegales = () => {
           <p>{CREDITS}</p>
         </Article>
       )}
+
+      {/* Information sur les avis affichés (src/lib/avis.ts), cible du lien « En savoir plus » sous les avis */}
+      <Article titre="Avis clients" id="avis">
+        <p>
+          Les avis affichés sur dedjo.com ont été publiés par leurs auteurs sur la fiche Google de Dedjo. J'en choisis une
+          sélection, que je recopie sans rien modifier, avec le prénom et l'initiale du nom de l'auteur, la note et la date
+          de publication. La date de l'expérience est indiquée quand je la connais.
+        </p>
+        <p>
+          Les avis sont classés du plus récent au plus ancien. Je ne les contrôle pas : seules les règles de modération de
+          Google s'y appliquent.
+        </p>
+        <p>Aucune contrepartie n'est offerte en échange d'un avis.</p>
+        <p>
+          Un avis peut être ajouté au site à tout moment après sa publication sur Google. Il en est retiré s'il disparaît de
+          Google, et au plus tard {DUREE_AFFICHAGE_MOIS} mois après sa publication.
+        </p>
+        <p>
+          Tous les avis, y compris ceux qui ne sont pas affichés ici, se lisent sur{" "}
+          {LIEN_FICHE_GOOGLE ? (
+            <a
+              href={LIEN_FICHE_GOOGLE}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-primary underline underline-offset-2 hover:text-primary/80"
+            >
+              ma fiche Google
+            </a>
+          ) : (
+            "Google"
+          )}
+          .
+        </p>
+        <p>Pour faire retirer ton avis du site, contacte-moi au numéro indiqué plus haut.</p>
+      </Article>
 
       <Article titre="Données personnelles">
         <p>

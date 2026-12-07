@@ -1,5 +1,6 @@
 import PageLegale, { Article, Liste } from "@/components/PageLegale";
 import { EDITEUR, GARANTIES_TRANSFERTS } from "@/lib/legal";
+import { DUREE_AFFICHAGE_MOIS } from "@/lib/avis";
 import { useMetaPage } from "@/lib/seo";
 
 /** Prestataires (sous-traitants) et données qu'ils reçoivent : annexe A de l'audit. */
@@ -76,6 +77,10 @@ const Confidentialite = () => {
             <strong>Newsletter</strong> : adresse e-mail. Finalité : envoyer la newsletter Dedjo.
           </li>
           <li>
+            <strong>Avis clients</strong> : prénom et initiale du nom de l'auteur, note, texte et date de l'avis, recopiés
+            depuis la fiche Google de Dedjo, pour les afficher sur le site.
+          </li>
+          <li>
             <strong>Sécurité</strong> : une empreinte de l'adresse IP (l'adresse IP elle-même n'est pas transmise), ainsi
             que l'e-mail et le téléphone sous forme d'empreintes, pour limiter les envois abusifs de commandes.
           </li>
@@ -94,6 +99,7 @@ const Confidentialite = () => {
           </li>
           <li>Formulaire de contact : intérêt légitime de Dedjo à répondre aux messages reçus (article 6.1.f).</li>
           <li>Newsletter : consentement (article 6.1.a), qui peut être retiré à tout moment.</li>
+          <li>Avis clients : intérêt légitime de Dedjo à présenter des avis sur ses produits (article 6.1.f).</li>
           <li>Sécurité : intérêt légitime de Dedjo à protéger le service contre les abus (article 6.1.f).</li>
         </Liste>
       </Article>
@@ -128,6 +134,9 @@ const Confidentialite = () => {
           <li>Notifications Telegram et e-mails liés aux commandes : supprimés dans les mêmes délais.</li>
           <li>Formulaire de contact : 12 mois après le dernier échange.</li>
           <li>Newsletter : jusqu'à la désinscription ; suppression après 3 ans sans ouverture ni clic.</li>
+          <li>
+            Avis clients : {DUREE_AFFICHAGE_MOIS} mois au plus après la publication de l'avis ; retrait sur simple demande.
+          </li>
           <li>Empreintes utilisées pour la sécurité : 6 heures au plus.</li>
           <li>Journaux techniques des prestataires : durée fixée par chaque prestataire.</li>
         </Liste>
