@@ -186,6 +186,39 @@
   .shadow-carte-survol {
     box-shadow: var(--shadow-carte-survol);
   }
+
+  /* Une étincelle des feux d'artifice du bouton « Commander » (FeuxArtifice.tsx) :
+     part du centre de sa gerbe vers (--dx, --dy) en s'éteignant. */
+  .etincelle {
+    position: absolute;
+    left: -2.5px;
+    top: -2.5px;
+    width: 5px;
+    height: 5px;
+    border-radius: 9999px;
+    opacity: 0;
+    animation: etincelle 1000ms ease-out both;
+  }
+}
+
+/* Éclat rapide, l'étincelle reste allumée, puis retombe un peu en s'éteignant */
+@keyframes etincelle {
+  0% {
+    opacity: 0;
+    transform: translate(0, 0) scale(0.4);
+  }
+  12% {
+    opacity: 1;
+    transform: translate(calc(var(--dx) * 0.45), calc(var(--dy) * 0.45)) scale(1);
+  }
+  55% {
+    opacity: 1;
+    transform: translate(calc(var(--dx) * 0.9), calc(var(--dy) * 0.9)) scale(0.85);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--dx), calc(var(--dy) + 5px)) scale(0.4);
+  }
 }
 
 @layer components {

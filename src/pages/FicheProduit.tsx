@@ -1,6 +1,7 @@
 import { toast } from "sonner";
 import PageContenu, { LiensPages, Points, SectionPage } from "@/components/PageContenu";
 import { MentionsEtiquette, PhotosProduit } from "@/components/EtiquetteProduit";
+import FeuxArtifice from "@/components/FeuxArtifice";
 import ProductTags, { StatutProduit } from "@/components/ProductTags";
 import TexteRiche from "@/components/TexteRiche";
 import { useCart } from "@/context/CartContext";
@@ -108,13 +109,16 @@ const FicheProduit = ({ id }: { id: ProductId }) => {
                 <ProductTags product={product} className="mt-2" />
               </div>
               {disponible ? (
-                <button
-                  type="button"
-                  onClick={ajouterAuPanier}
-                  className="ml-auto bg-primary text-primary-foreground hover:bg-primary/90 px-6 py-2.5 rounded-full font-bold transition-colors"
-                >
-                  {AJOUTER}
-                </button>
+                // Petits feux d'artifice, une fois par visite du site : ce produit se commande
+                <FeuxArtifice className="ml-auto">
+                  <button
+                    type="button"
+                    onClick={ajouterAuPanier}
+                    className="bg-primary text-primary-foreground hover:bg-primary/90 px-6 py-2.5 rounded-full font-bold transition-colors"
+                  >
+                    {AJOUTER}
+                  </button>
+                </FeuxArtifice>
               ) : (
                 <StatutProduit statut={statut(id)} className="ml-auto" />
               )}

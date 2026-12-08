@@ -1,4 +1,5 @@
 import { Link } from "react-router-dom";
+import FeuxArtifice from "./FeuxArtifice";
 import PhotoProduit from "./PhotoProduit";
 import { PhotosProduit } from "./EtiquetteProduit";
 import ProductTags, { StatutProduit, Tampons } from "./ProductTags";
@@ -40,9 +41,12 @@ const CarteProduit = ({ product, statut, bordure, badge, phrase, carrousel = fal
 
   return (
     <article
-      className={`group relative bg-creme-carte border-2 ${bordure} rounded-2xl shadow-carte hover:shadow-carte-survol ${
-        compacte ? "p-4" : "p-5"
-      } flex flex-col text-left transition-[transform,box-shadow] duration-200 motion-safe:hover:-translate-y-0.5 has-[h3_:focus-visible]:ring-2 has-[h3_:focus-visible]:ring-ring has-[h3_:focus-visible]:ring-offset-2`}
+      className={`group relative bg-creme-carte ${bordure} rounded-2xl ${
+        compacte
+          ? // En retrait des produits en vente : plus petite, sans ombre, couleurs adoucies (pleines au survol)
+            "border-[1.5px] p-3.5 pt-4 [&_[data-tampon]]:text-[10px] [&_[data-tampon]]:px-1.5 [&_[data-tampon]]:py-1 [&_[data-tampon]_svg]:w-3 [&_[data-tampon]_svg]:h-3 opacity-75 saturate-[.45] transition-[opacity,filter,transform] hover:opacity-100 hover:saturate-100 focus-within:opacity-100 focus-within:saturate-100"
+          : "border-2 p-5 shadow-carte hover:shadow-carte-survol transition-[transform,box-shadow]"
+      } flex flex-col text-left duration-200 motion-safe:hover:-translate-y-0.5 has-[h3_:focus-visible]:ring-2 has-[h3_:focus-visible]:ring-ring has-[h3_:focus-visible]:ring-offset-2`}
     >
       <Tampons product={product} />
       {photo && !compacte && carrousel && photos.length > 1 && (
@@ -67,7 +71,7 @@ const CarteProduit = ({ product, statut, bordure, badge, phrase, carrousel = fal
       )}
 
       <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
-        <h3 className={`font-display leading-snug text-foreground ${compacte ? "text-lg" : "text-xl"}`}>
+        <h3 className={`font-display leading-snug text-foreground ${compacte ? "text-base" : "text-xl"}`}>
           {fiche ? (
             <Link to={fiche.chemin} className={`focus-visible:outline-none ${etendre}`}>
               {product.name}
@@ -89,23 +93,26 @@ const CarteProduit = ({ product, statut, bordure, badge, phrase, carrousel = fal
           </span>
         )}
       </div>
-      <p className="text-sm font-bold text-muted-foreground mt-0.5">{product.carte.type}</p>
-      <p className={`text-foreground/80 leading-relaxed mt-2 ${compacte ? "text-sm" : ""}`}>{phrase ?? product.carte.phrase}</p>
-      <ProductTags product={product} className="mt-3" />
-      <p className="text-sm font-bold text-foreground/70 mt-2">
+      <p className={`font-bold text-muted-foreground mt-0.5 ${compacte ? "text-xs" : "text-sm"}`}>{product.carte.type}</p>
+      <p className={`text-foreground/80 leading-relaxed ${compacte ? "text-xs mt-1.5" : "mt-2"}`}>{phrase ?? product.carte.phrase}</p>
+      <ProductTags product={product} className={compacte ? "mt-2" : "mt-3"} />
+      <p className={`font-bold text-foreground/70 mt-2 ${compacte ? "text-xs" : "text-sm"}`}>
         {contenuSachet(product)} · {eur(product.price)}
       </p>
 
-      <div className="mt-auto pt-4 flex">
+      <div className={`mt-auto flex ${compacte ? "pt-3" : "pt-4"}`}>
         {statut === "disponible" ? (
-          <button
-            type="button"
-            onClick={onAjouter}
-            aria-label={`Ajouter un sachet de ${nomComplet(product)} au panier`}
-            className="relative z-10 min-h-11 ml-auto bg-primary text-primary-foreground hover:bg-primary/90 px-5 rounded-full font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-          >
-            + Panier
-          </button>
+          // Petits feux d'artifice, une fois par visite du site, sur le premier « + Panier » vu
+          <FeuxArtifice className="relative z-10 ml-auto">
+            <button
+              type="button"
+              onClick={onAjouter}
+              aria-label={`Ajouter un sachet de ${nomComplet(product)} au panier`}
+              className="min-h-11 bg-primary text-primary-foreground hover:bg-primary/90 px-5 rounded-full font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+            >
+              + Panier
+            </button>
+          </FeuxArtifice>
         ) : (
           <StatutProduit statut={statut} className="relative z-10" />
         )}
@@ -152,7 +159,7 @@ export const GrilleProduits = ({ produits, statut, bordures, badges = {}, phrase
   return (
     <div className="space-y-6">
       {enVente.length > 0 && <div className="grid md:grid-cols-2 gap-6">{enVente.map(carte)}</div>}
-      {bientot.length > 0 && <div className="grid sm:grid-cols-2 gap-4 md:gap-6">{bientot.map(carte)}</div>}
+      {bientot.length > 0 && <div className="grid sm:grid-cols-2 md:grid-cols-3 gap-4">{bientot.map(carte)}</div>}
     </div>
   );
 };
