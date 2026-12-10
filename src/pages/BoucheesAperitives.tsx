@@ -30,7 +30,7 @@ import {
   pluralize,
 } from "@/lib/catalog";
 import { BORDURE_PRODUIT } from "@/lib/bordures";
-import { CHEMIN_BOUCHEES, CHEMIN_GUIDE, CHEMIN_MARSEILLE, CHEMIN_SAVOIE, LIEN_GUIDE } from "@/lib/fiches";
+import { CHEMIN_GUIDE, CHEMIN_MARSEILLE, CHEMIN_SAVOIE, LIEN_GUIDE, ficheDe } from "@/lib/fiches";
 import { photosDe } from "@/lib/photos";
 import { ORIGINE_SITE, useDonneesStructurees, useMetaPage } from "@/lib/seo";
 
@@ -125,27 +125,19 @@ const BoucheesAperitives = () => {
 
   useMetaPage({ titre: TITRE_ONGLET, description: DESCRIPTION });
 
-  // Un bloc « Product » par bouchée, lu par Google : posés à l'affichage, retirés en quittant la page
-  useDonneesStructurees(
-    BOUCHEES.map((p) => {
-      const photo = photosDe(p.id)[0];
-      return {
-        "@context": "https://schema.org",
-        "@type": "Product",
-        name: nomComplet(p),
-        description: p.label.description,
-        ...(photo ? { image: ORIGINE_SITE + photo.grande } : {}),
-        brand: { "@type": "Brand", name: "Dedjo" },
-        offers: {
-          "@type": "Offer",
-          price: p.price,
-          priceCurrency: "EUR",
-          availability: statut(p.id) === "disponible" ? "https://schema.org/InStock" : "https://schema.org/OutOfStock",
-          url: ORIGINE_SITE + CHEMIN_BOUCHEES,
-        },
-      };
-    }),
-  );
+  // Liste des deux saveurs pour Google, qui pointe vers leurs fiches : les données « Product »
+  // sont sur les fiches (une seule source par produit). Posée à l'affichage, retirée en quittant la page.
+  useDonneesStructurees({
+    "@context": "https://schema.org",
+    "@type": "ItemList",
+    name: SAVEURS.titre,
+    itemListElement: BOUCHEES.flatMap((p) => ficheDe(p.id) ?? []).map((f, i) => ({
+      "@type": "ListItem",
+      position: i + 1,
+      url: ORIGINE_SITE + f.chemin,
+      name: nomComplet(BOUCHEES.find((p) => p.id === f.id)!),
+    })),
+  });
 
   // Même comportement que le bouton « + Panier » de l'accueil
   const ajouter = (p: Product) => {

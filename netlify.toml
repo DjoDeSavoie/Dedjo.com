@@ -86,6 +86,16 @@
   status = 200
 
 [[redirects]]
+  from = "/bouchees-la-foret"
+  to = "/index.html"
+  status = 200
+
+[[redirects]]
+  from = "/bouchees-la-montagne"
+  to = "/index.html"
+  status = 200
+
+[[redirects]]
   from = "/cuisson-viennoiseries-surgelees"
   to = "/index.html"
   status = 200
