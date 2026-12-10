@@ -31,7 +31,7 @@ const SweetProductsSection = () => {
   };
 
   return (
-    <section id="sweet-products" className="py-12 px-4 section-cream">
+    <section id="sweet-products" className="py-12 section-cream">
       <div className="container max-w-6xl">
         <h2 className="section-title">Viennoiseries</h2>
         <p className="text-center text-muted-foreground mb-6 max-w-2xl mx-auto">

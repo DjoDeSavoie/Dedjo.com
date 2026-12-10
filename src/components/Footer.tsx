@@ -20,7 +20,7 @@ const Footer = () => {
   return (
     <>
       {/* Instagram Section */}
-      <section className="py-10 px-4 section-cream border-t border-border">
+      <section className="py-10 section-cream border-t border-border">
         <div className="container max-w-4xl text-center">
           <div className="flex items-center justify-center gap-3 mb-2">
             <Instagram className="w-7 h-7 text-primary" />
@@ -58,7 +58,7 @@ const Footer = () => {
       </section>
 
       {/* Footer */}
-      <footer className="py-6 px-6 border-t border-border">
+      <footer className="py-6 border-t border-border">
         <div className="container max-w-6xl flex flex-col items-center gap-2">
           <Logo className="w-8 h-8" />
           {/* Zones desservies, en texte (lu par les moteurs de recherche) ; pas d'adresse postale.

@@ -10,7 +10,7 @@ import { ALL_PRODUCTS, StatutSite, contenuSachet } from "@/lib/catalog";
 import { BORDURE_PRODUIT } from "@/lib/bordures";
 import { CHEMIN_BOUCHEES, pageDe, typeDe } from "@/lib/fiches";
 import { HAUTEUR_PHOTO, LARGEUR_PHOTO, Photo, TAILLES_PHOTO, photosDe } from "@/lib/photos";
-import { cn, defilement } from "@/lib/utils";
+import { MARGES_PAGE, cn, defilement } from "@/lib/utils";
 
 /* Briques des pages de lieu (/marseille, /savoie), d'après DESIGN.md : haut de page avec la photo
    de La Lune, horizon dessiné, bandeau pratique, galerie photos, étapes, carte compacte, signature
@@ -18,9 +18,9 @@ import { cn, defilement } from "@/lib/utils";
    apéritives s'en sert aussi. Les fiches produits et le guide de cuisson gardent les briques de
    PageContenu.tsx. */
 
-/** Largeur et marges du contenu : 16 px sur téléphone, 32 px au-delà, 64 rem au plus. */
+/** Largeur et marges du contenu : 16 px sur téléphone, 32 px à partir de 768 px (MARGES_PAGE), 64 rem au plus. */
 const LARGEUR = "max-w-5xl mx-auto";
-const MARGES = "px-4 md:px-8";
+const MARGES = MARGES_PAGE;
 
 /** Titre de section (h2) : Young Serif bleu nuit, aligné à gauche. */
 export const CLASSE_TITRE = "font-display text-[1.75rem] md:text-[2.125rem] leading-[1.15] text-brand-night text-balance";

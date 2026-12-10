@@ -20,6 +20,7 @@ import {
 } from "@/lib/fiches";
 import { TAILLES_PHOTO, photosDe } from "@/lib/photos";
 import { ORIGINE_SITE, useDonneesStructurees, useMetaPage } from "@/lib/seo";
+import { MARGES_PAGE } from "@/lib/utils";
 
 /* Valeur lue dans le catalogue (src/lib/catalog.ts). « samedi » : jour de livraison à Marseille. */
 const JOUR_LIVRAISON = JOURS_SEMAINE[SECTEURS.find((s) => s.id === "marseille")!.jour];
@@ -92,7 +93,7 @@ const FicheProduit = ({ id }: { id: ProductId }) => {
 
   return (
     <PageContenu>
-      <header className="pt-24 md:pt-28 pb-10 px-5 section-cream border-b border-border">
+      <header className={`pt-24 md:pt-28 pb-10 ${MARGES_PAGE} section-cream border-b border-border`}>
         <div
           className={`mx-auto grid gap-6 md:gap-9 md:items-start ${photos.length ? "max-w-5xl md:grid-cols-2" : "max-w-3xl"}`}
         >

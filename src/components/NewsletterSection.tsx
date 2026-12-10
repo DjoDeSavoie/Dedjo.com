@@ -31,7 +31,7 @@ const GrowingPlant = ({ className }: { className?: string }) => (
 
 const NewsletterSection = () => {
   return (
-    <section id="newsletter" className="py-12 px-4 section-sky">
+    <section id="newsletter" className="py-12 section-sky">
       <div className="container max-w-4xl text-center relative">
         {/* Growing plant decoration */}
         <div className="flex justify-center mb-6">

@@ -20,7 +20,7 @@ const Hero = ({ sousBandeau = false }: { sousBandeau?: boolean }) => {
   };
 
   return (
-    <section id="hero" className={`px-4 ${sousBandeau ? "pt-8 md:pt-10" : "pt-28"} pb-8 md:pb-12`}>
+    <section id="hero" className={`${sousBandeau ? "pt-8 md:pt-10" : "pt-28"} pb-8 md:pb-12`}>
       <div className="container max-w-5xl grid gap-8 md:grid-cols-2 md:items-center">
         <div className="text-left motion-safe:animate-fade-in">
           <h1 className="font-brand text-5xl md:text-6xl leading-none text-brand-night">Dedjo</h1>

@@ -3,6 +3,7 @@ import { Link, useLocation } from "react-router-dom";
 import Navbar from "./Navbar";
 import Footer from "./Footer";
 import TexteRiche from "./TexteRiche";
+import { MARGES_PAGE } from "@/lib/utils";
 
 /* Briques des pages de contenu (Marseille, Savoie, fiches produits, guide de cuisson) :
    même en-tête et même pied de page que le reste du site, sections et cartes dans le
@@ -27,7 +28,7 @@ const PageContenu = ({ children }: { children: ReactNode }) => {
 
 /** En-tête d'une page : son seul h1, puis le texte d'intro. */
 export const EnTetePage = ({ titre, children }: { titre: string; children?: ReactNode }) => (
-  <header className="pt-28 pb-10 px-5 section-cream border-b border-border">
+  <header className={`pt-28 pb-10 ${MARGES_PAGE} section-cream border-b border-border`}>
     <div className="max-w-2xl mx-auto">
       <h1 className="font-display text-3xl md:text-4xl leading-tight text-brand-night text-center text-balance">
         {titre}
@@ -53,7 +54,7 @@ interface SectionPageProps {
 
 /** Une section d'une page : fond de couleur, titre centré, contenu en colonne étroite. */
 export const SectionPage = ({ titre, fond = "clair", children }: SectionPageProps) => (
-  <section className={`py-10 md:py-12 px-5 ${FONDS[fond]}`}>
+  <section className={`py-10 md:py-12 ${MARGES_PAGE} ${FONDS[fond]}`}>
     <div className="max-w-3xl mx-auto">
       <h2 className="font-display text-2xl md:text-3xl leading-tight text-foreground text-center text-balance mb-5">
         {titre}
@@ -125,7 +126,7 @@ export interface LienPage {
 
 /** Liens vers d'autres pages, en bas de page. `titre` n'est lu que par les lecteurs d'écran. */
 export const LiensPages = ({ titre, liens }: { titre: string; liens: LienPage[] }) => (
-  <nav aria-label={titre} className="py-8 px-5 bg-background border-t border-border">
+  <nav aria-label={titre} className={`py-8 ${MARGES_PAGE} bg-background border-t border-border`}>
     <ul className="max-w-3xl mx-auto grid gap-2.5 sm:grid-cols-2">
       {liens.map((lien) => (
         <li key={lien.to}>
