@@ -1,4 +1,4 @@
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import FeuxArtifice from "./FeuxArtifice";
 import PhotoProduit from "./PhotoProduit";
 import { PhotosProduit } from "./EtiquetteProduit";
@@ -7,6 +7,29 @@ import { Product, StatutSite, contenuSachet, eur, nomComplet } from "@/lib/catal
 import { ficheDe } from "@/lib/fiches";
 import { TAILLES_PHOTO, photosDe } from "@/lib/photos";
 import { trierParStatut } from "@/hooks/useDisponibilite";
+import { defilement } from "@/lib/utils";
+import { CLASSE_LIEN } from "./TexteRiche";
+
+/* ███  TEXTE — À MODIFIER  ███  Lien sous le statut d'un produit « Bientôt disponible ». */
+const PREVIENS_MOI = "Préviens-moi";
+
+/** Lien « Préviens-moi » vers la newsletter de l'accueil ; déjà sur l'accueil, il y fait défiler la page. */
+const LienPrevenir = () => {
+  const { pathname } = useLocation();
+  return (
+    <Link
+      to="/#newsletter"
+      onClick={(e) => {
+        if (pathname !== "/") return;
+        e.preventDefault();
+        document.getElementById("newsletter")?.scrollIntoView({ behavior: defilement() });
+      }}
+      className={`relative z-10 inline-flex items-center min-h-11 text-xs ${CLASSE_LIEN}`}
+    >
+      {PREVIENS_MOI}
+    </Link>
+  );
+};
 
 interface CarteProduitProps {
   product: Product;
@@ -26,13 +49,15 @@ interface CarteProduitProps {
  * Carte d'un produit : une destination (sa fiche, s'il en a une) et une action
  * (« + Panier », ou le statut si on ne peut pas commander). Toute la carte mène à la destination :
  * le lien du nom s'étend sur la carte, le bouton « + Panier » passe au-dessus.
- * Un produit « Bientôt disponible » a une carte plus compacte.
+ * Un produit « Bientôt disponible » a une carte compacte qui ne mène nulle part : son nom est un
+ * simple titre, sans effet de survol ; seul le lien « Préviens-moi » réagit.
  */
 const CarteProduit = ({ product, statut, bordure, badge, phrase, carrousel = false, onAjouter }: CarteProduitProps) => {
-  const fiche = ficheDe(product.id);
+  const compacte = statut === "bientot";
+  // Un produit à venir n'a ni fiche ni lien, même si sa fiche existe déjà
+  const fiche = compacte ? undefined : ficheDe(product.id);
   const photos = photosDe(product.id);
   const photo = photos[0];
-  const compacte = statut === "bientot";
   // Une seule marque par carte : le tampon l'emporte sur la pastille
   const marque = product.labels?.length ? null : badge;
   const etendre = "after:absolute after:inset-0 after:rounded-2xl after:content-['']";
@@ -41,10 +66,10 @@ const CarteProduit = ({ product, statut, bordure, badge, phrase, carrousel = fal
     <article
       className={`group relative bg-creme-carte ${bordure} rounded-2xl ${
         compacte
-          ? // En retrait des produits en vente : plus petite, sans ombre, couleurs adoucies (pleines au survol)
-            "border-[1.5px] p-3.5 pt-4 [&_[data-tampon]]:text-[10px] [&_[data-tampon]]:px-1.5 [&_[data-tampon]]:py-1 [&_[data-tampon]_svg]:w-3 [&_[data-tampon]_svg]:h-3 opacity-75 saturate-[.45] transition-[opacity,filter,transform] hover:opacity-100 hover:saturate-100 focus-within:opacity-100 focus-within:saturate-100"
-          : "border-2 p-5 shadow-carte hover:shadow-carte-survol transition-[transform,box-shadow]"
-      } flex flex-col text-left duration-200 motion-safe:hover:-translate-y-0.5 has-[h3_:focus-visible]:ring-2 has-[h3_:focus-visible]:ring-ring has-[h3_:focus-visible]:ring-offset-2`}
+          ? // En retrait des produits en vente : plus petite, sans ombre, couleurs adoucies, aucun effet au survol
+            "border-[1.5px] p-3.5 pt-4 [&_[data-tampon]]:text-[10px] [&_[data-tampon]]:px-1.5 [&_[data-tampon]]:py-1 [&_[data-tampon]_svg]:w-3 [&_[data-tampon]_svg]:h-3 opacity-75 saturate-[.45]"
+          : "border-2 p-5 shadow-carte hover:shadow-carte-survol transition-[transform,box-shadow] duration-200 motion-safe:hover:-translate-y-0.5 has-[h3_:focus-visible]:ring-2 has-[h3_:focus-visible]:ring-ring has-[h3_:focus-visible]:ring-offset-2"
+      } flex flex-col text-left`}
     >
       <Tampons product={product} />
       {photo && !compacte && carrousel && photos.length > 1 && (
@@ -104,6 +129,11 @@ const CarteProduit = ({ product, statut, bordure, badge, phrase, carrousel = fal
               + Panier
             </button>
           </FeuxArtifice>
+        ) : compacte ? (
+          <div className="flex flex-col items-start">
+            <StatutProduit statut={statut} />
+            <LienPrevenir />
+          </div>
         ) : (
           <StatutProduit statut={statut} className="relative z-10" />
         )}
@@ -127,7 +157,9 @@ interface GrilleProduitsProps {
 
 /**
  * Les cartes d'une gamme, triées selon la disponibilité du moment : les produits en vente
- * (ou épuisés) d'abord, puis les « Bientôt disponible » en cartes compactes.
+ * (ou épuisés) d'abord, puis, après un espace plus grand (48 px, 64 px sur ordinateur), les
+ * « Bientôt disponible » en cartes compactes. Celles-ci remplissent toute la largeur quel que soit
+ * leur nombre (grille auto-fit, 16 rem au moins par carte) : jamais de case vide en bout de rangée.
  */
 export const GrilleProduits = ({ produits, statut, bordures, badges = {}, phrases = {}, carrousel = false, onAjouter }: GrilleProduitsProps) => {
   const tries = trierParStatut(produits, statut);
@@ -146,9 +178,11 @@ export const GrilleProduits = ({ produits, statut, bordures, badges = {}, phrase
     />
   );
   return (
-    <div className="space-y-6">
+    <div className="space-y-12 md:space-y-16">
       {enVente.length > 0 && <div className="grid md:grid-cols-2 gap-6">{enVente.map(carte)}</div>}
-      {bientot.length > 0 && <div className="grid sm:grid-cols-2 md:grid-cols-3 gap-4">{bientot.map(carte)}</div>}
+      {bientot.length > 0 && (
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(min(16rem,100%),1fr))] gap-4">{bientot.map(carte)}</div>
+      )}
     </div>
   );
 };
