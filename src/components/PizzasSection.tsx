@@ -31,7 +31,7 @@ const PizzasSection = () => {
 
   return (
     <section id="pizzas" className="py-12 section-yellow">
-      <div className="container max-w-6xl">
+      <div className="container max-w-7xl">
         <h2 className="section-title">Les pizzas du vendredi</h2>
 
         {/* Pizzas salées */}

@@ -149,10 +149,10 @@ const BoucheesAperitives = () => {
 
   return (
     <PageContenu>
-      <EnTeteLieu titre={TITRE} intro={INTRO} secteur="marseille" photo={photoHaut} lienSecondaire={lienSavoie} />
+      <EnTeteLieu large titre={TITRE} intro={INTRO} secteur="marseille" photo={photoHaut} lienSecondaire={lienSavoie} />
 
       {/* Les deux cartes : photo s'il y en a une, statut, « + Panier », la carte mène à la fiche */}
-      <BlocLieu>
+      <BlocLieu large>
         <SectionTitree titre={SAVEURS.titre}>
           <GrilleProduits
             produits={BOUCHEES}
@@ -164,19 +164,19 @@ const BoucheesAperitives = () => {
         </SectionTitree>
       </BlocLieu>
 
-      <BlocLieu>
+      <BlocLieu large>
         <SectionTitree titre={SACHET.titre}>
           <p className="leading-relaxed text-foreground/90 max-w-[40rem]">{SACHET.texte}</p>
         </SectionTitree>
       </BlocLieu>
 
-      <BlocLieu fond="creme">
+      <BlocLieu large fond="creme">
         <EtapesEnLigne titre={CUISSON_BOUCHEES.titre} etapes={CUISSON_BOUCHEES.etapes} />
         <p className="mt-6 leading-relaxed text-foreground/90">{CUISSON_BOUCHEES.airfryer}</p>
         <LienFleche to={CHEMIN_GUIDE}>{LIEN_GUIDE}</LienFleche>
       </BlocLieu>
 
-      <BlocLieu>
+      <BlocLieu large>
         <div className="grid gap-12 md:grid-cols-2 md:gap-16">
           <SectionTitree titre={FETES.titre}>
             <p className="leading-relaxed text-foreground/90 max-w-[36rem]">{FETES.texte}</p>
@@ -185,7 +185,7 @@ const BoucheesAperitives = () => {
         </div>
       </BlocLieu>
 
-      <BlocLieu>
+      <BlocLieu large>
         <div className="grid gap-12 md:grid-cols-[1fr_1.4fr] md:gap-16">
           <SectionTitree titre={OU.titre}>
             <ul className="border-t border-border">

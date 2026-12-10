@@ -42,12 +42,15 @@ export const HAUTEUR_PHOTO = 900;
 /* Largeur affichée de la photo à chaque emplacement (attribut sizes), pour que le navigateur
    choisisse entre la version 600 et la version 1200 px. Calculée d'après les marges des sections. */
 export const TAILLES_PHOTO = {
-  /** Cartes de l'accueil : une colonne sur mobile, deux à partir de 768 px. */
-  carte: "(min-width: 1184px) 484px, (min-width: 768px) calc(50vw - 108px), calc(100vw - 144px)",
+  /**
+   * Cartes (accueil, page des bouchées) : une colonne sur mobile, deux à partir de 768 px, dans
+   * 80 rem au plus (marges de 16 puis 32 px, 24 px entre les cartes, 22 px de bord et de marge dans la carte).
+   */
+  carte: "(min-width: 1280px) 552px, (min-width: 768px) calc(50vw - 88px), calc(100vw - 76px)",
   /** Pastille ronde de la page Commande. */
   pastille: "36px",
-  /** Fiche produit : pleine largeur sur mobile, une colonne sur deux à partir de 768 px. */
-  fiche: "(min-width: 1064px) 494px, (min-width: 768px) calc(50vw - 38px), calc(100vw - 40px)",
+  /** Fiche produit : pleine largeur sur mobile, une colonne sur deux à partir de 768 px (72 rem au plus). */
+  fiche: "(min-width: 1216px) 558px, (min-width: 768px) calc(50vw - 50px), calc(100vw - 32px)",
   /** Galerie des pages de lieu : une carte et demie sur mobile, trois cartes à partir de 768 px. */
   galerie: "(min-width: 1088px) 304px, (min-width: 768px) calc(33vw - 56px), calc(64vw - 32px)",
 };

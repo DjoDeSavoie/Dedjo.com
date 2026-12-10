@@ -95,7 +95,7 @@ const FicheProduit = ({ id }: { id: ProductId }) => {
     <PageContenu>
       <header className={`pt-24 md:pt-28 pb-10 ${MARGES_PAGE} section-cream border-b border-border`}>
         <div
-          className={`mx-auto grid gap-6 md:gap-9 md:items-start ${photos.length ? "max-w-5xl md:grid-cols-2" : "max-w-3xl"}`}
+          className={`mx-auto grid gap-6 md:gap-9 md:items-start ${photos.length ? "max-w-6xl md:grid-cols-2" : "max-w-3xl"}`}
         >
           {/* 1. Photos (carrousel s'il y en a plusieurs), sur la crème des cartes ; sans photo, pas de zone image */}
           {photos.length > 0 && <PhotosProduit product={product} sizes={TAILLES_PHOTO.fiche} prioritaire />}

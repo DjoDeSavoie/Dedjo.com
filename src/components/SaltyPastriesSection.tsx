@@ -39,7 +39,7 @@ const SaltyPastriesSection = () => {
 
   return (
     <section id="salty-pastries" className="py-12 section-sky">
-      <div className="container max-w-6xl">
+      <div className="container max-w-7xl">
         <FeuilleteIllustration className="w-16 h-16 mb-2 mx-auto block" />
         <h2 className="section-title">Feuilletés salés</h2>
         <p className="text-center text-muted-foreground mb-8 max-w-2xl mx-auto text-balance">

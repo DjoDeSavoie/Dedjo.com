@@ -110,7 +110,7 @@ const CarteProduit = ({ product, statut, bordure, badge, phrase, rang = 0, onAjo
           product={product}
           sizes={TAILLES_PHOTO.carte}
           className="relative z-10 mb-3 [&>div:last-child]:-mt-5"
-          classePhoto="h-48 md:h-52 aspect-auto overflow-visible mb-6"
+          classePhoto="h-48 md:h-52 lg:h-72 aspect-auto overflow-visible mb-6"
           lien={fiche?.chemin}
           auto={{ visible, enPause: survol || focus, decalage: rang * DECALAGE_CARTE }}
         />
@@ -121,7 +121,7 @@ const CarteProduit = ({ product, statut, bordure, badge, phrase, rang = 0, onAjo
           photo={photo}
           sizes={TAILLES_PHOTO.carte}
           alt=""
-          className="mb-4 h-48 md:h-52 aspect-auto overflow-visible"
+          className="mb-4 h-48 md:h-52 lg:h-72 aspect-auto overflow-visible"
         />
       )}
 

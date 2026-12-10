@@ -32,7 +32,7 @@ const SweetProductsSection = () => {
 
   return (
     <section id="sweet-products" className="py-12 section-cream">
-      <div className="container max-w-6xl">
+      <div className="container max-w-7xl">
         <h2 className="section-title">Viennoiseries</h2>
         <p className="text-center text-muted-foreground mb-6 max-w-2xl mx-auto">
           Une viennoiserie à enfourner chez soi facilement, pour embaumer la maison d'une douce odeur de boulangerie.
