@@ -20,17 +20,15 @@ interface CarteProduitProps {
   /** Vrai : toutes les photos du produit en carrousel (points pour les faire défiler) ; sinon la photo n° 1. */
   carrousel?: boolean;
   onAjouter: () => void;
-  /** Ouvre la pop-up de détails : seule destination d'un produit sans fiche. */
-  onDetails: () => void;
 }
 
 /**
- * Carte d'un produit : une destination (la fiche, sinon la pop-up de détails) et une action
+ * Carte d'un produit : une destination (sa fiche, s'il en a une) et une action
  * (« + Panier », ou le statut si on ne peut pas commander). Toute la carte mène à la destination :
  * le lien du nom s'étend sur la carte, le bouton « + Panier » passe au-dessus.
  * Un produit « Bientôt disponible » a une carte plus compacte.
  */
-const CarteProduit = ({ product, statut, bordure, badge, phrase, carrousel = false, onAjouter, onDetails }: CarteProduitProps) => {
+const CarteProduit = ({ product, statut, bordure, badge, phrase, carrousel = false, onAjouter }: CarteProduitProps) => {
   const fiche = ficheDe(product.id);
   const photos = photosDe(product.id);
   const photo = photos[0];
@@ -77,14 +75,7 @@ const CarteProduit = ({ product, statut, bordure, badge, phrase, carrousel = fal
               {product.name}
             </Link>
           ) : (
-            <button
-              type="button"
-              onClick={onDetails}
-              aria-haspopup="dialog"
-              className={`text-left focus-visible:outline-none ${etendre}`}
-            >
-              {product.name}
-            </button>
+            product.name
           )}
         </h3>
         {marque && (
@@ -132,14 +123,13 @@ interface GrilleProduitsProps {
   /** Vrai : les photos de chaque carte en carrousel. */
   carrousel?: boolean;
   onAjouter: (product: Product) => void;
-  onDetails: (product: Product) => void;
 }
 
 /**
  * Les cartes d'une gamme, triées selon la disponibilité du moment : les produits en vente
  * (ou épuisés) d'abord, puis les « Bientôt disponible » en cartes compactes.
  */
-export const GrilleProduits = ({ produits, statut, bordures, badges = {}, phrases = {}, carrousel = false, onAjouter, onDetails }: GrilleProduitsProps) => {
+export const GrilleProduits = ({ produits, statut, bordures, badges = {}, phrases = {}, carrousel = false, onAjouter }: GrilleProduitsProps) => {
   const tries = trierParStatut(produits, statut);
   const enVente = tries.filter((p) => statut(p.id) !== "bientot");
   const bientot = tries.filter((p) => statut(p.id) === "bientot");
@@ -153,7 +143,6 @@ export const GrilleProduits = ({ produits, statut, bordures, badges = {}, phrase
       phrase={phrases[p.id]}
       carrousel={carrousel}
       onAjouter={() => onAjouter(p)}
-      onDetails={() => onDetails(p)}
     />
   );
   return (

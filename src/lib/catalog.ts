@@ -1,7 +1,7 @@
 /* ===================================================================
    CATALOGUE DEDJO — source unique de vérité
    Utilisé à la fois par le site principal (boutons « + Panier »,
-   pop-ups « Voir les détails ») et par la page de commande (/commande).
+   fiches produits) et par la page de commande (/commande).
 
    ⚠️ Les prix, pièces par sachet, frais et seuil de livraison et les jours
    des secteurs sont recopiés dans apps-script/Code.gs (le script recalcule
@@ -150,7 +150,7 @@ export interface Product {
   unit: string;
   /** Prix d'un sachet. */
   price: number;
-  /** Petite note affichée dans la pop-up (« Bon à savoir »). */
+  /** Petite note (« Bon à savoir ») : gardée avec l'étiquette, affichée nulle part pour le moment. */
   note?: string;
   /** Textes courts des cartes du site : le type en une ligne, puis une phrase. */
   carte: { type: string; phrase: string };

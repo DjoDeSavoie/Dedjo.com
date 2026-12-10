@@ -6,37 +6,29 @@ import { Product, ProductLabel } from "@/lib/catalog";
 import { photosDe } from "@/lib/photos";
 import { cn } from "@/lib/utils";
 
-/* Affichage de l'étiquette d'un produit, partagé par la pop-up « Voir les détails »
-   (ProductLabelModal.tsx) et par les fiches produits (pages/FicheProduit.tsx). */
-
-/** Où l'étiquette est affichée : dans la pop-up (texte compact) ou sur une page (texte courant). */
-type Variante = "popup" | "page";
+/* Affichage de l'étiquette d'un produit et de ses photos, pour les fiches produits
+   (pages/FicheProduit.tsx) et les cartes (CarteProduit.tsx). */
 
 interface RubriqueProps {
   titre: string;
-  variante?: Variante;
   children: ReactNode;
 }
 
-/** Une rubrique de l'étiquette : petit titre et son texte. Sur une page, le titre est un h3 (sous le h2 de la section). */
-export const RubriqueEtiquette = ({ titre, variante = "popup", children }: RubriqueProps) => {
-  const Titre = variante === "page" ? "h3" : "h4";
-  return (
-    <div>
-      <Titre className="font-display text-foreground mb-1">{titre}</Titre>
-      <div className={`${variante === "page" ? "text-base" : "text-sm"} text-muted-foreground space-y-1`}>{children}</div>
-    </div>
-  );
-};
+/** Une rubrique de l'étiquette : petit titre (h3, sous le h2 de la section) et son texte. */
+export const RubriqueEtiquette = ({ titre, children }: RubriqueProps) => (
+  <div>
+    <h3 className="font-display text-foreground mb-1">{titre}</h3>
+    <div className="text-base text-muted-foreground space-y-1">{children}</div>
+  </div>
+);
 
 /**
  * Mentions de l'étiquette : dénomination, ingrédients (allergènes en gras), traces, allergènes,
- * conservation, DDM et exploitant. La quantité n'est affichée que dans la pop-up : la fiche
- * l'indique déjà à côté du prix.
+ * conservation, DDM et exploitant. La quantité n'y est pas : la fiche l'indique à côté du prix.
  */
-export const MentionsEtiquette = ({ label, variante = "popup" }: { label: ProductLabel; variante?: Variante }) => (
+export const MentionsEtiquette = ({ label }: { label: ProductLabel }) => (
   <>
-    <RubriqueEtiquette titre="Ingrédients" variante={variante}>
+    <RubriqueEtiquette titre="Ingrédients">
       {label.denomination && <p className="font-medium text-foreground/80">{label.denomination}</p>}
       <p>
         <TexteRiche texte={label.ingredients} />
@@ -45,30 +37,24 @@ export const MentionsEtiquette = ({ label, variante = "popup" }: { label: Produc
     </RubriqueEtiquette>
 
     {label.allergenes && (
-      <RubriqueEtiquette titre="Allergènes" variante={variante}>
+      <RubriqueEtiquette titre="Allergènes">
         <p>
           <TexteRiche texte={label.allergenes} />
         </p>
       </RubriqueEtiquette>
     )}
 
-    {variante === "popup" && (
-      <RubriqueEtiquette titre="Quantité" variante={variante}>
-        <p>{label.quantite}</p>
-      </RubriqueEtiquette>
-    )}
-
-    <RubriqueEtiquette titre="Conservation" variante={variante}>
+    <RubriqueEtiquette titre="Conservation">
       <p>{label.conservation}</p>
     </RubriqueEtiquette>
 
     {label.ddm && (
-      <RubriqueEtiquette titre="DDM" variante={variante}>
+      <RubriqueEtiquette titre="DDM">
         <p>{label.ddm}</p>
       </RubriqueEtiquette>
     )}
 
-    <RubriqueEtiquette titre="Fabriqué par" variante={variante}>
+    <RubriqueEtiquette titre="Fabriqué par">
       <p>{label.exploitant}</p>
     </RubriqueEtiquette>
   </>

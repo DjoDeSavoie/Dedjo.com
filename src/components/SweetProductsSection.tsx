@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { ChevronDown, Croissant, LucideIcon, Snowflake, Truck } from "lucide-react";
 import { toast } from "sonner";
-import ProductLabelModal from "./ProductLabelModal";
 import PreparationCuisson, { BoutonQuestion } from "./PreparationCuisson";
 import { GrilleProduits } from "./CarteProduit";
 import { useCart } from "@/context/CartContext";
@@ -20,8 +19,6 @@ const ARGUMENTS: { icone: LucideIcon; titre: string; texte: string }[] = [
 ];
 
 const SweetProductsSection = () => {
-  const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
-  const [modalOpen, setModalOpen] = useState(false);
   const [fabricationOpen, setFabricationOpen] = useState(false);
   const { addVienno } = useCart();
   const { statut } = useDisponibilite();
@@ -31,11 +28,6 @@ const SweetProductsSection = () => {
     toast.success(`1 sachet de ${p.name} ajouté au panier`, {
       description: `${contenuSachet(p)} · ${eur(p.price)}`,
     });
-  };
-
-  const handleDetails = (p: Product) => {
-    setSelectedProduct(p);
-    setModalOpen(true);
   };
 
   return (
@@ -58,19 +50,12 @@ const SweetProductsSection = () => {
           ))}
         </ul>
 
-        <ProductLabelModal
-          product={selectedProduct}
-          open={modalOpen}
-          onOpenChange={setModalOpen}
-        />
-
         <GrilleProduits
           produits={VIENNOISERIES}
           statut={statut}
           bordures={BORDURE_PRODUIT}
           badges={BADGES}
           onAjouter={handleAdd}
-          onDetails={handleDetails}
         />
 
         {/* Préparation, comme sur l'étiquette */}

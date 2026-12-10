@@ -144,10 +144,10 @@ const FicheProduit = ({ id }: { id: ProductId }) => {
         </p>
       </SectionPage>
 
-      {/* 7. Étiquette : même affichage que la pop-up « Voir les détails » de l'accueil */}
+      {/* 7. Étiquette : les mentions obligatoires */}
       <SectionPage titre={INGREDIENTS_TITRE} fond="ciel">
         <div className="bg-card rounded-2xl shadow-soft p-5 space-y-4">
-          <MentionsEtiquette label={label} variante="page" />
+          <MentionsEtiquette label={label} />
         </div>
       </SectionPage>
 

@@ -4,7 +4,6 @@ import { defilement } from "@/lib/utils";
 import { ArrowLeft, Check, CheckCircle2, Loader2, Snowflake } from "lucide-react";
 import Navbar from "@/components/Navbar";
 import AdresseAutocomplete from "@/components/AdresseAutocomplete";
-import ProductLabelModal from "@/components/ProductLabelModal";
 import PhotoProduit from "@/components/PhotoProduit";
 import ProductTags, { StatutProduit, Tampons } from "@/components/ProductTags";
 import LivraisonJauge from "@/components/LivraisonJauge";
@@ -29,7 +28,7 @@ import {
   pluralize,
 } from "@/lib/catalog";
 import { CGV_VERSION, DUREE_CONSERVATION_MENTIONS, EDITEUR, LIENS_LEGAUX } from "@/lib/legal";
-import { CHEMIN_BOUCHEES } from "@/lib/fiches";
+import { CHEMIN_BOUCHEES, pageDe } from "@/lib/fiches";
 import { TAILLES_PHOTO, photosDe } from "@/lib/photos";
 import { useMetaPage } from "@/lib/seo";
 
@@ -124,8 +123,6 @@ const Commande = () => {
   const [envoi, setEnvoi] = useState<EtatEnvoi>("repos");
   const [erreurEnvoi, setErreurEnvoi] = useState("");
   const [numero, setNumero] = useState("");
-  const [modalProduct, setModalProduct] = useState<Product | null>(null);
-  const [modalOpen, setModalOpen] = useState(false);
   const [cgvAcceptees, setCgvAcceptees] = useState(false);
   const [etape, setEtape] = useState<Etape>(1);
 
@@ -146,11 +143,6 @@ const Commande = () => {
 
   // Changer de secteur change le jour possible : on vide la date choisie
   const choisirSecteur = (id: string) => setForm((f) => ({ ...f, secteur: id, date: "" }));
-
-  const openInfo = (p: Product) => {
-    setModalProduct(p);
-    setModalOpen(true);
-  };
 
   /* ---------- Validation, onglet par onglet ---------- */
   const erreursEtape = (n: Etape): string[] => {
@@ -343,13 +335,15 @@ const Commande = () => {
               </button>
             </div>
           )}
-          <button
-            type="button"
-            onClick={() => openInfo(p)}
-            className="inline-flex items-center min-h-11 text-sm font-bold text-[#185FA5] underline underline-offset-2 hover:text-[#2A7FD0] text-right"
-          >
-            Voir les infos de la création
-          </button>
+          {/* Lien vers la fiche, dans le même onglet : le panier reste en mémoire (CartContext) au retour */}
+          {pageDe(p.id) && (
+            <Link
+              to={pageDe(p.id)!}
+              className="inline-flex items-center min-h-11 text-sm font-bold text-[#185FA5] underline underline-offset-2 hover:text-[#2A7FD0] text-right"
+            >
+              Voir la fiche
+            </Link>
+          )}
         </div>
       </div>
     );
@@ -933,7 +927,6 @@ const Commande = () => {
         </div>
       </div>
 
-      <ProductLabelModal product={modalProduct} open={modalOpen} onOpenChange={setModalOpen} />
     </div>
   );
 };

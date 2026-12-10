@@ -1,7 +1,5 @@
-import { useState } from "react";
 import { toast } from "sonner";
 import PageContenu from "@/components/PageContenu";
-import ProductLabelModal from "@/components/ProductLabelModal";
 import TexteRiche from "@/components/TexteRiche";
 import { GrilleProduits } from "@/components/CarteProduit";
 import {
@@ -122,8 +120,6 @@ const LIEN_SAVOIE = "En Savoie ? Retrouve-les à la ferme";
 const photoHaut = BOUCHEES.map((p) => photosDe(p.id)[0]).find(Boolean) ?? null;
 
 const BoucheesAperitives = () => {
-  const [produitOuvert, setProduitOuvert] = useState<Product | null>(null);
-  const [popupOuverte, setPopupOuverte] = useState(false);
   const { addFriand } = useCart();
   const { statut } = useDisponibilite();
 
@@ -157,18 +153,13 @@ const BoucheesAperitives = () => {
     toast.success(`1 sachet de ${nomComplet(p)} ajouté au panier`, { description: `${contenuSachet(p)} · ${eur(p.price)}` });
   };
 
-  const ouvrirDetails = (p: Product) => {
-    setProduitOuvert(p);
-    setPopupOuverte(true);
-  };
-
   const lienSavoie = <LienFleche to={CHEMIN_SAVOIE}>{LIEN_SAVOIE}</LienFleche>;
 
   return (
     <PageContenu>
       <EnTeteLieu titre={TITRE} intro={INTRO} secteur="marseille" photo={photoHaut} lienSecondaire={lienSavoie} />
 
-      {/* Les deux cartes : photo s'il y en a une, statut, « + Panier », étiquette dans la pop-up */}
+      {/* Les deux cartes : photo s'il y en a une, statut, « + Panier », la carte mène à la fiche */}
       <BlocLieu>
         <SectionTitree titre={SAVEURS.titre}>
           <GrilleProduits
@@ -177,7 +168,6 @@ const BoucheesAperitives = () => {
             bordures={BORDURE_PRODUIT}
             phrases={SAVEURS.phrases}
             onAjouter={ajouter}
-            onDetails={ouvrirDetails}
           />
         </SectionTitree>
       </BlocLieu>
@@ -220,7 +210,6 @@ const BoucheesAperitives = () => {
 
       <FinCommander secteur="marseille" lienSecondaire={lienSavoie} />
 
-      <ProductLabelModal product={produitOuvert} open={popupOuverte} onOpenChange={setPopupOuverte} />
     </PageContenu>
   );
 };

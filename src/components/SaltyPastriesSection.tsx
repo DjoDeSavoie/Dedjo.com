@@ -1,7 +1,5 @@
-import { useState } from "react";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
-import ProductLabelModal from "./ProductLabelModal";
 import PreparationCuisson, { BoutonQuestion } from "./PreparationCuisson";
 import FeuilleteIllustration from "./FeuilleteIllustration";
 import { GrilleProduits } from "./CarteProduit";
@@ -20,8 +18,6 @@ const PHRASES_BOUCHEES: Record<string, string> = {
 };
 
 const SaltyPastriesSection = () => {
-  const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
-  const [modalOpen, setModalOpen] = useState(false);
   const { addFriand } = useCart();
   const { statut } = useDisponibilite();
 
@@ -40,11 +36,6 @@ const SaltyPastriesSection = () => {
       description: "Pour le repas du soir avec une salade fraîche, ou le déjeuner tranquille. La portion pour souffler un peu. Format : sachet de 2 grands friands.",
     },
   ];
-
-  const handleDetails = (p: Product) => {
-    setSelectedProduct(p);
-    setModalOpen(true);
-  };
 
   return (
     <section id="salty-pastries" className="py-12 px-4 section-sky">
@@ -74,7 +65,6 @@ const SaltyPastriesSection = () => {
             statut={statut}
             bordures={BORDURE_PRODUIT}
             onAjouter={handleAdd}
-            onDetails={handleDetails}
           />
         </div>
 
@@ -93,7 +83,6 @@ const SaltyPastriesSection = () => {
             phrases={PHRASES_BOUCHEES}
             carrousel
             onAjouter={handleAdd}
-            onDetails={handleDetails}
           />
         </div>
 
@@ -119,12 +108,6 @@ const SaltyPastriesSection = () => {
           </div>
         </div>
       </div>
-
-      <ProductLabelModal
-        product={selectedProduct}
-        open={modalOpen}
-        onOpenChange={setModalOpen}
-      />
     </section>
   );
 };
