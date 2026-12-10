@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import FeuxArtifice from "./FeuxArtifice";
 import PhotoProduit from "./PhotoProduit";
@@ -40,10 +41,27 @@ interface CarteProduitProps {
   badge?: string;
   /** Phrase propre à la page, à la place de celle du catalogue (carte.phrase). */
   phrase?: string;
-  /** Vrai : toutes les photos du produit en carrousel (points pour les faire défiler) ; sinon la photo n° 1. */
-  carrousel?: boolean;
+  /** Place de la carte dans sa grille (0, 1, 2…) : décale le départ du défilement automatique des photos. */
+  rang?: number;
   onAjouter: () => void;
 }
+
+/** Écart entre les départs du défilement automatique de deux cartes voisines, en millisecondes. */
+const DECALAGE_CARTE = 1500;
+
+/** Vrai tant que l'élément est visible à moitié au moins. */
+const useVisibleAMoitie = (actif: boolean) => {
+  const ref = useRef<HTMLElement>(null);
+  const [visible, setVisible] = useState(false);
+  useEffect(() => {
+    const el = ref.current;
+    if (!actif || !el || !("IntersectionObserver" in window)) return;
+    const obs = new IntersectionObserver(([e]) => setVisible(e.intersectionRatio >= 0.5), { threshold: [0, 0.5, 1] });
+    obs.observe(el);
+    return () => obs.disconnect();
+  }, [actif]);
+  return { ref, visible };
+};
 
 /**
  * Carte d'un produit : une destination (sa fiche, s'il en a une) et une action
@@ -51,19 +69,30 @@ interface CarteProduitProps {
  * le lien du nom s'étend sur la carte, le bouton « + Panier » passe au-dessus.
  * Un produit « Bientôt disponible » a une carte compacte qui ne mène nulle part : son nom est un
  * simple titre, sans effet de survol ; seul le lien « Préviens-moi » réagit.
+ * À partir de deux photos, un carrousel qui défile tout seul (voir PhotosProduit).
  */
-const CarteProduit = ({ product, statut, bordure, badge, phrase, carrousel = false, onAjouter }: CarteProduitProps) => {
+const CarteProduit = ({ product, statut, bordure, badge, phrase, rang = 0, onAjouter }: CarteProduitProps) => {
   const compacte = statut === "bientot";
   // Un produit à venir n'a ni fiche ni lien, même si sa fiche existe déjà
   const fiche = compacte ? undefined : ficheDe(product.id);
   const photos = photosDe(product.id);
   const photo = photos[0];
+  const carrousel = !!photo && !compacte && photos.length > 1;
+  // Défilement automatique : la carte visible à moitié, sans souris dessus ni focus dedans
+  const { ref, visible } = useVisibleAMoitie(carrousel);
+  const [survol, setSurvol] = useState(false);
+  const [focus, setFocus] = useState(false);
   // Une seule marque par carte : le tampon l'emporte sur la pastille
   const marque = product.labels?.length ? null : badge;
   const etendre = "after:absolute after:inset-0 after:rounded-2xl after:content-['']";
 
   return (
     <article
+      ref={ref}
+      onMouseEnter={carrousel ? () => setSurvol(true) : undefined}
+      onMouseLeave={carrousel ? () => setSurvol(false) : undefined}
+      onFocus={carrousel ? () => setFocus(true) : undefined}
+      onBlur={carrousel ? (e) => !e.currentTarget.contains(e.relatedTarget) && setFocus(false) : undefined}
       className={`group relative bg-creme-carte ${bordure} rounded-2xl ${
         compacte
           ? // En retrait des produits en vente : plus petite, sans ombre, couleurs adoucies, aucun effet au survol
@@ -72,8 +101,9 @@ const CarteProduit = ({ product, statut, bordure, badge, phrase, carrousel = fal
       } flex flex-col text-left`}
     >
       <Tampons product={product} />
-      {photo && !compacte && carrousel && photos.length > 1 && (
-        // Au-dessus du lien étendu à toute la carte : glisser ou toucher un point fait défiler les photos.
+      {carrousel && (
+        // Au-dessus du lien étendu à toute la carte : glisser ou toucher un point fait défiler les photos,
+        // un simple toucher sur la photo ouvre la fiche comme le reste de la carte.
         // Le carrousel coupe ce qui dépasse de ses photos : la marge du bas (mb-6) lui laisse la place
         // de l'ombre portée, sinon coupée net en un rectangle gris ; les points remontent d'autant.
         <PhotosProduit
@@ -81,9 +111,11 @@ const CarteProduit = ({ product, statut, bordure, badge, phrase, carrousel = fal
           sizes={TAILLES_PHOTO.carte}
           className="relative z-10 mb-3 [&>div:last-child]:-mt-5"
           classePhoto="h-48 md:h-52 aspect-auto overflow-visible mb-6"
+          lien={fiche?.chemin}
+          auto={{ visible, enPause: survol || focus, decalage: rang * DECALAGE_CARTE }}
         />
       )}
-      {photo && !compacte && !(carrousel && photos.length > 1) && (
+      {photo && !compacte && !carrousel && (
         // Photo contenue dans une hauteur fixe : la carte voisine sans photo ne reste pas vide
         <PhotoProduit
           photo={photo}
@@ -150,8 +182,6 @@ interface GrilleProduitsProps {
   badges?: Record<string, string>;
   /** Phrases propres à la page, par id (sinon celle du catalogue). */
   phrases?: Record<string, string>;
-  /** Vrai : les photos de chaque carte en carrousel. */
-  carrousel?: boolean;
   onAjouter: (product: Product) => void;
 }
 
@@ -161,11 +191,11 @@ interface GrilleProduitsProps {
  * « Bientôt disponible » en cartes compactes. Celles-ci remplissent toute la largeur quel que soit
  * leur nombre (grille auto-fit, 16 rem au moins par carte) : jamais de case vide en bout de rangée.
  */
-export const GrilleProduits = ({ produits, statut, bordures, badges = {}, phrases = {}, carrousel = false, onAjouter }: GrilleProduitsProps) => {
+export const GrilleProduits = ({ produits, statut, bordures, badges = {}, phrases = {}, onAjouter }: GrilleProduitsProps) => {
   const tries = trierParStatut(produits, statut);
   const enVente = tries.filter((p) => statut(p.id) !== "bientot");
   const bientot = tries.filter((p) => statut(p.id) === "bientot");
-  const carte = (p: Product) => (
+  const carte = (p: Product, rang: number) => (
     <CarteProduit
       key={p.id}
       product={p}
@@ -173,7 +203,7 @@ export const GrilleProduits = ({ produits, statut, bordures, badges = {}, phrase
       bordure={bordures[p.id]}
       badge={badges[p.id]}
       phrase={phrases[p.id]}
-      carrousel={carrousel}
+      rang={rang}
       onAjouter={() => onAjouter(p)}
     />
   );

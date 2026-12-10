@@ -81,7 +81,6 @@ const SaltyPastriesSection = () => {
             statut={statut}
             bordures={BORDURE_PRODUIT}
             phrases={PHRASES_BOUCHEES}
-            carrousel
             onAjouter={handleAdd}
           />
         </div>
