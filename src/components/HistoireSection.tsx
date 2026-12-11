@@ -2,7 +2,7 @@ import FleurTati from "./FleurTati";
 
 const HistoireSection = () => {
   return (
-    <section id="histoire" className="py-14 px-4 section-cream border-t border-border">
+    <section id="histoire" className="py-14 section-cream border-t border-border">
       <div className="container max-w-2xl">
 
         <div className="text-center mb-10">

@@ -1,7 +1,5 @@
-import { useState } from "react";
 import { toast } from "sonner";
 import PageContenu from "@/components/PageContenu";
-import ProductLabelModal from "@/components/ProductLabelModal";
 import TexteRiche from "@/components/TexteRiche";
 import { GrilleProduits } from "@/components/CarteProduit";
 import {
@@ -32,7 +30,7 @@ import {
   pluralize,
 } from "@/lib/catalog";
 import { BORDURE_PRODUIT } from "@/lib/bordures";
-import { CHEMIN_BOUCHEES, CHEMIN_GUIDE, CHEMIN_MARSEILLE, CHEMIN_SAVOIE, LIEN_GUIDE } from "@/lib/fiches";
+import { CHEMIN_GUIDE, CHEMIN_MARSEILLE, CHEMIN_SAVOIE, LIEN_GUIDE, ficheDe } from "@/lib/fiches";
 import { photosDe } from "@/lib/photos";
 import { ORIGINE_SITE, useDonneesStructurees, useMetaPage } from "@/lib/seo";
 
@@ -122,34 +120,24 @@ const LIEN_SAVOIE = "En Savoie ? Retrouve-les à la ferme";
 const photoHaut = BOUCHEES.map((p) => photosDe(p.id)[0]).find(Boolean) ?? null;
 
 const BoucheesAperitives = () => {
-  const [produitOuvert, setProduitOuvert] = useState<Product | null>(null);
-  const [popupOuverte, setPopupOuverte] = useState(false);
   const { addFriand } = useCart();
   const { statut } = useDisponibilite();
 
   useMetaPage({ titre: TITRE_ONGLET, description: DESCRIPTION });
 
-  // Un bloc « Product » par bouchée, lu par Google : posés à l'affichage, retirés en quittant la page
-  useDonneesStructurees(
-    BOUCHEES.map((p) => {
-      const photo = photosDe(p.id)[0];
-      return {
-        "@context": "https://schema.org",
-        "@type": "Product",
-        name: nomComplet(p),
-        description: p.label.description,
-        ...(photo ? { image: ORIGINE_SITE + photo.grande } : {}),
-        brand: { "@type": "Brand", name: "Dedjo" },
-        offers: {
-          "@type": "Offer",
-          price: p.price,
-          priceCurrency: "EUR",
-          availability: statut(p.id) === "disponible" ? "https://schema.org/InStock" : "https://schema.org/OutOfStock",
-          url: ORIGINE_SITE + CHEMIN_BOUCHEES,
-        },
-      };
-    }),
-  );
+  // Liste des deux saveurs pour Google, qui pointe vers leurs fiches : les données « Product »
+  // sont sur les fiches (une seule source par produit). Posée à l'affichage, retirée en quittant la page.
+  useDonneesStructurees({
+    "@context": "https://schema.org",
+    "@type": "ItemList",
+    name: SAVEURS.titre,
+    itemListElement: BOUCHEES.flatMap((p) => ficheDe(p.id) ?? []).map((f, i) => ({
+      "@type": "ListItem",
+      position: i + 1,
+      url: ORIGINE_SITE + f.chemin,
+      name: nomComplet(BOUCHEES.find((p) => p.id === f.id)!),
+    })),
+  });
 
   // Même comportement que le bouton « + Panier » de l'accueil
   const ajouter = (p: Product) => {
@@ -157,19 +145,14 @@ const BoucheesAperitives = () => {
     toast.success(`1 sachet de ${nomComplet(p)} ajouté au panier`, { description: `${contenuSachet(p)} · ${eur(p.price)}` });
   };
 
-  const ouvrirDetails = (p: Product) => {
-    setProduitOuvert(p);
-    setPopupOuverte(true);
-  };
-
   const lienSavoie = <LienFleche to={CHEMIN_SAVOIE}>{LIEN_SAVOIE}</LienFleche>;
 
   return (
     <PageContenu>
-      <EnTeteLieu titre={TITRE} intro={INTRO} secteur="marseille" photo={photoHaut} lienSecondaire={lienSavoie} />
+      <EnTeteLieu large titre={TITRE} intro={INTRO} secteur="marseille" photo={photoHaut} lienSecondaire={lienSavoie} />
 
-      {/* Les deux cartes : photo s'il y en a une, statut, « + Panier », étiquette dans la pop-up */}
-      <BlocLieu>
+      {/* Les deux cartes : photo s'il y en a une, statut, « + Panier », la carte mène à la fiche */}
+      <BlocLieu large>
         <SectionTitree titre={SAVEURS.titre}>
           <GrilleProduits
             produits={BOUCHEES}
@@ -177,24 +160,23 @@ const BoucheesAperitives = () => {
             bordures={BORDURE_PRODUIT}
             phrases={SAVEURS.phrases}
             onAjouter={ajouter}
-            onDetails={ouvrirDetails}
           />
         </SectionTitree>
       </BlocLieu>
 
-      <BlocLieu>
+      <BlocLieu large>
         <SectionTitree titre={SACHET.titre}>
           <p className="leading-relaxed text-foreground/90 max-w-[40rem]">{SACHET.texte}</p>
         </SectionTitree>
       </BlocLieu>
 
-      <BlocLieu fond="creme">
+      <BlocLieu large fond="creme">
         <EtapesEnLigne titre={CUISSON_BOUCHEES.titre} etapes={CUISSON_BOUCHEES.etapes} />
         <p className="mt-6 leading-relaxed text-foreground/90">{CUISSON_BOUCHEES.airfryer}</p>
         <LienFleche to={CHEMIN_GUIDE}>{LIEN_GUIDE}</LienFleche>
       </BlocLieu>
 
-      <BlocLieu>
+      <BlocLieu large>
         <div className="grid gap-12 md:grid-cols-2 md:gap-16">
           <SectionTitree titre={FETES.titre}>
             <p className="leading-relaxed text-foreground/90 max-w-[36rem]">{FETES.texte}</p>
@@ -203,7 +185,7 @@ const BoucheesAperitives = () => {
         </div>
       </BlocLieu>
 
-      <BlocLieu>
+      <BlocLieu large>
         <div className="grid gap-12 md:grid-cols-[1fr_1.4fr] md:gap-16">
           <SectionTitree titre={OU.titre}>
             <ul className="border-t border-border">
@@ -220,7 +202,6 @@ const BoucheesAperitives = () => {
 
       <FinCommander secteur="marseille" lienSecondaire={lienSavoie} />
 
-      <ProductLabelModal product={produitOuvert} open={popupOuverte} onOpenChange={setPopupOuverte} />
     </PageContenu>
   );
 };

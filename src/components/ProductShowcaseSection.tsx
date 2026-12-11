@@ -48,7 +48,7 @@ const ProductShowcaseSection = () => {
   };
 
   return (
-    <section id="products-overview" className="pt-8 pb-12 px-4 bg-background">
+    <section id="products-overview" className="pt-8 pb-12 bg-background">
       <div className="container max-w-5xl">
         <FleurTati className="mx-auto mb-6" />
         <div className="grid md:grid-cols-3 gap-6">

@@ -114,8 +114,8 @@ const AvisClients = ({ lieu, max = 3, variante = "accueil" }: AvisClientsProps) 
   if (!accueil) return <SectionTitree titre={TITRE}>{contenu}</SectionTitree>;
 
   return (
-    <section id="avis" aria-labelledby="avis-titre" className="py-12 px-4">
-      <div className="container max-w-6xl">
+    <section id="avis" aria-labelledby="avis-titre" className="py-12">
+      <div className="container max-w-7xl">
         <h2 id="avis-titre" className="section-title">
           {TITRE}
         </h2>

@@ -7,8 +7,13 @@ export default {
   theme: {
     container: {
       center: true,
-      padding: "2rem",
+      // Marges du site : 16 px de chaque côté sur téléphone, 32 px à partir de 768 px (md).
+      // Mêmes valeurs que MARGES_PAGE (src/lib/utils.ts), pour les blocs sans « container ».
+      padding: { DEFAULT: "1rem", md: "2rem" },
+      // Le plugin n'applique le padding qu'aux points de rupture listés ici, d'où « md ». La largeur
+      // maximale qu'il pose à chacun est sans effet : chaque « container » du site a sa classe max-w-….
       screens: {
+        md: "768px",
         "2xl": "1400px",
       },
     },

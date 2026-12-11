@@ -66,6 +66,8 @@ const App = () => (
             <Route path="/la-cabosse" element={<FicheProduit key="cabosse" id="cabosse" />} />
             <Route path="/la-montagne" element={<FicheProduit key="montagne" id="montagne" />} />
             <Route path="/la-foret" element={<FicheProduit key="foret" id="foret" />} />
+            <Route path="/bouchees-la-foret" element={<FicheProduit key="foret-bouchees" id="foret-bouchees" />} />
+            <Route path="/bouchees-la-montagne" element={<FicheProduit key="montagne-bouchees" id="montagne-bouchees" />} />
             <Route path="/bouchees-aperitives" element={<BoucheesAperitives />} />
             <Route path="/cuisson-viennoiseries-surgelees" element={<GuideCuisson />} />
             <Route

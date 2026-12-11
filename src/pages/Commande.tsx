@@ -1,10 +1,9 @@
 import { useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { defilement } from "@/lib/utils";
+import { MARGES_PAGE, defilement } from "@/lib/utils";
 import { ArrowLeft, Check, CheckCircle2, Loader2, Snowflake } from "lucide-react";
 import Navbar from "@/components/Navbar";
 import AdresseAutocomplete from "@/components/AdresseAutocomplete";
-import ProductLabelModal from "@/components/ProductLabelModal";
 import PhotoProduit from "@/components/PhotoProduit";
 import ProductTags, { StatutProduit, Tampons } from "@/components/ProductTags";
 import LivraisonJauge from "@/components/LivraisonJauge";
@@ -29,7 +28,7 @@ import {
   pluralize,
 } from "@/lib/catalog";
 import { CGV_VERSION, DUREE_CONSERVATION_MENTIONS, EDITEUR, LIENS_LEGAUX } from "@/lib/legal";
-import { CHEMIN_BOUCHEES } from "@/lib/fiches";
+import { CHEMIN_BOUCHEES, pageDe } from "@/lib/fiches";
 import { TAILLES_PHOTO, photosDe } from "@/lib/photos";
 import { useMetaPage } from "@/lib/seo";
 
@@ -124,8 +123,6 @@ const Commande = () => {
   const [envoi, setEnvoi] = useState<EtatEnvoi>("repos");
   const [erreurEnvoi, setErreurEnvoi] = useState("");
   const [numero, setNumero] = useState("");
-  const [modalProduct, setModalProduct] = useState<Product | null>(null);
-  const [modalOpen, setModalOpen] = useState(false);
   const [cgvAcceptees, setCgvAcceptees] = useState(false);
   const [etape, setEtape] = useState<Etape>(1);
 
@@ -146,11 +143,6 @@ const Commande = () => {
 
   // Changer de secteur change le jour possible : on vide la date choisie
   const choisirSecteur = (id: string) => setForm((f) => ({ ...f, secteur: id, date: "" }));
-
-  const openInfo = (p: Product) => {
-    setModalProduct(p);
-    setModalOpen(true);
-  };
 
   /* ---------- Validation, onglet par onglet ---------- */
   const erreursEtape = (n: Etape): string[] => {
@@ -343,13 +335,15 @@ const Commande = () => {
               </button>
             </div>
           )}
-          <button
-            type="button"
-            onClick={() => openInfo(p)}
-            className="inline-flex items-center min-h-11 text-sm font-bold text-[#185FA5] underline underline-offset-2 hover:text-[#2A7FD0] text-right"
-          >
-            Voir les infos de la création
-          </button>
+          {/* Lien vers la fiche, dans le même onglet : le panier reste en mémoire (CartContext) au retour */}
+          {pageDe(p.id) && (
+            <Link
+              to={pageDe(p.id)!}
+              className="inline-flex items-center min-h-11 text-sm font-bold text-[#185FA5] underline underline-offset-2 hover:text-[#2A7FD0] text-right"
+            >
+              Voir la fiche
+            </Link>
+          )}
         </div>
       </div>
     );
@@ -466,7 +460,7 @@ const Commande = () => {
       <Navbar />
 
       {/* En-tête */}
-      <header className="pt-24 pb-7 px-4 text-white" style={{ backgroundImage: GRAD }}>
+      <header className="pt-24 pb-7 text-white" style={{ backgroundImage: GRAD }}>
         <div className="container max-w-3xl mx-auto">
           <Link
             to="/"
@@ -481,7 +475,7 @@ const Commande = () => {
         </div>
       </header>
 
-      <main className="container max-w-3xl mx-auto px-4">
+      <main className="container max-w-3xl">
         {/* Rappel congelé */}
         <div className="flex gap-3 items-center bg-[#eaf3fb] border border-[#cfe3f6] text-[#16527f] rounded-2xl px-4 py-3 my-6 text-sm">
           <Snowflake className="w-5 h-5 flex-shrink-0" strokeWidth={1.5} aria-hidden="true" />
@@ -906,7 +900,7 @@ const Commande = () => {
       </main>
 
       {/* Barre fixe bas : jauge livraison offerte (masquée pour la Savoie), total, onglet suivant ou « Finaliser » */}
-      <div className="fixed left-0 right-0 bottom-0 z-40 bg-white border-t border-border px-4 py-2.5 shadow-[0_-6px_20px_-10px_rgba(24,95,165,0.3)]">
+      <div className={`fixed left-0 right-0 bottom-0 z-40 bg-white border-t border-border ${MARGES_PAGE} py-2.5 shadow-[0_-6px_20px_-10px_rgba(24,95,165,0.3)]`}>
         <div className="max-w-3xl mx-auto">
           {(!secteur || secteur.livraison) && envoi !== "succes" && <LivraisonJauge sachets={totalSachets} className="mb-2.5" />}
           <div className="flex items-center justify-between gap-3">
@@ -933,7 +927,6 @@ const Commande = () => {
         </div>
       </div>
 
-      <ProductLabelModal product={modalProduct} open={modalOpen} onOpenChange={setModalOpen} />
     </div>
   );
 };

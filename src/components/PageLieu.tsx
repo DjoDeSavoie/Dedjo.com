@@ -10,7 +10,7 @@ import { ALL_PRODUCTS, StatutSite, contenuSachet } from "@/lib/catalog";
 import { BORDURE_PRODUIT } from "@/lib/bordures";
 import { CHEMIN_BOUCHEES, pageDe, typeDe } from "@/lib/fiches";
 import { HAUTEUR_PHOTO, LARGEUR_PHOTO, Photo, TAILLES_PHOTO, photosDe } from "@/lib/photos";
-import { cn, defilement } from "@/lib/utils";
+import { MARGES_PAGE, cn, defilement } from "@/lib/utils";
 
 /* Briques des pages de lieu (/marseille, /savoie), d'après DESIGN.md : haut de page avec la photo
    de La Lune, horizon dessiné, bandeau pratique, galerie photos, étapes, carte compacte, signature
@@ -18,9 +18,14 @@ import { cn, defilement } from "@/lib/utils";
    apéritives s'en sert aussi. Les fiches produits et le guide de cuisson gardent les briques de
    PageContenu.tsx. */
 
-/** Largeur et marges du contenu : 16 px sur téléphone, 32 px au-delà, 64 rem au plus. */
+/** Largeur et marges du contenu : 16 px sur téléphone, 32 px à partir de 768 px (MARGES_PAGE), 64 rem au plus. */
 const LARGEUR = "max-w-5xl mx-auto";
-const MARGES = "px-4 md:px-8";
+/**
+ * Largeur « large » (page des bouchées) : 80 rem avec les marges, comme les sections à cartes de
+ * l'accueil et le menu, dont les bords restent alignés. Les paragraphes gardent leur propre largeur.
+ */
+const LARGEUR_LARGE = "max-w-[76rem] mx-auto";
+const MARGES = MARGES_PAGE;
 
 /** Titre de section (h2) : Young Serif bleu nuit, aligné à gauche. */
 export const CLASSE_TITRE = "font-display text-[1.75rem] md:text-[2.125rem] leading-[1.15] text-brand-night text-balance";
@@ -37,15 +42,18 @@ const FONDS = {
 /** Une bande de la page : marges, largeur et espacement vertical réguliers. */
 export const BlocLieu = ({
   fond = "clair",
+  large = false,
   className,
   children,
 }: {
   fond?: keyof typeof FONDS;
+  /** Vrai : 80 rem au plus au lieu de 64 (voir LARGEUR_LARGE). */
+  large?: boolean;
   className?: string;
   children: ReactNode;
 }) => (
   <div className={cn(MARGES, "py-6 md:py-8", FONDS[fond], className)}>
-    <div className={LARGEUR}>{children}</div>
+    <div className={large ? LARGEUR_LARGE : LARGEUR}>{children}</div>
   </div>
 );
 
@@ -139,12 +147,14 @@ interface EnTeteLieuProps {
   photo?: Photo | null;
   /** Lien secondaire, à côté du bouton « Commander ». */
   lienSecondaire?: ReactNode;
+  /** Vrai : 80 rem au plus au lieu de 64 (voir LARGEUR_LARGE). */
+  large?: boolean;
 }
 
 /** Haut d'une page de lieu : lieu, h1, intro, bouton, et la photo de La Lune (à droite sur ordinateur). */
-export const EnTeteLieu = ({ lieu, titre, intro, secteur, photo = photoLune, lienSecondaire }: EnTeteLieuProps) => (
+export const EnTeteLieu = ({ lieu, titre, intro, secteur, photo = photoLune, lienSecondaire, large = false }: EnTeteLieuProps) => (
   <header className={cn(MARGES, "pt-24 md:pt-32 pb-4 md:pb-6")}>
-    <div className={cn(LARGEUR, "grid gap-5 md:items-center md:gap-12", photo && "md:grid-cols-[1.15fr_1fr]")}>
+    <div className={cn(large ? LARGEUR_LARGE : LARGEUR, "grid gap-5 md:items-center md:gap-12", photo && "md:grid-cols-[1.15fr_1fr]")}>
       <div>
         {lieu && <p className="text-sm text-muted-foreground">{lieu}</p>}
         <h1
@@ -533,7 +543,7 @@ export const QuestionsRepliees = ({ titre, questions }: { titre: string; questio
               +
             </span>
           </summary>
-          <p className="pb-4 -mt-1 leading-relaxed text-foreground/90">
+          <p className="pb-4 -mt-1 leading-relaxed text-foreground/90 max-w-[40rem]">
             <TexteRiche texte={reponse} />
           </p>
         </details>

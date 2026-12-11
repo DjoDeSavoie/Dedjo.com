@@ -115,7 +115,7 @@ const Navbar = () => {
         isScrolled ? "shadow-soft" : ""
       }`}
     >
-      <div className="container max-w-6xl mx-auto px-6 py-4">
+      <div className="container max-w-7xl py-4">
         <div className="flex items-center justify-between">
 
           {/* Logo + nom, puis « Mon histoire » isolé à gauche */}

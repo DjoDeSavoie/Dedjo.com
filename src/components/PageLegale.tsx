@@ -35,7 +35,7 @@ const PageLegale = ({ titre, sousTitre, children }: PageLegaleProps) => {
   return (
     <div className="min-h-screen bg-background">
       <Navbar />
-      <header className="pt-28 pb-8 px-4 section-cream border-b border-border">
+      <header className="pt-28 pb-8 section-cream border-b border-border">
         <div className="container max-w-3xl mx-auto">
           <Link
             to="/"
@@ -47,7 +47,7 @@ const PageLegale = ({ titre, sousTitre, children }: PageLegaleProps) => {
           {sousTitre && <p className="mt-2 text-muted-foreground">{sousTitre}</p>}
         </div>
       </header>
-      <main className="container max-w-3xl mx-auto px-4 py-10 space-y-9 text-foreground/90 leading-relaxed">
+      <main className="container max-w-3xl py-10 space-y-9 text-foreground/90 leading-relaxed">
         {children}
       </main>
       <Footer />

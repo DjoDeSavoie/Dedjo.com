@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { ChevronDown, Croissant, LucideIcon, Snowflake, Truck } from "lucide-react";
 import { toast } from "sonner";
-import ProductLabelModal from "./ProductLabelModal";
 import PreparationCuisson, { BoutonQuestion } from "./PreparationCuisson";
 import { GrilleProduits } from "./CarteProduit";
 import { useCart } from "@/context/CartContext";
@@ -20,8 +19,6 @@ const ARGUMENTS: { icone: LucideIcon; titre: string; texte: string }[] = [
 ];
 
 const SweetProductsSection = () => {
-  const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
-  const [modalOpen, setModalOpen] = useState(false);
   const [fabricationOpen, setFabricationOpen] = useState(false);
   const { addVienno } = useCart();
   const { statut } = useDisponibilite();
@@ -33,14 +30,9 @@ const SweetProductsSection = () => {
     });
   };
 
-  const handleDetails = (p: Product) => {
-    setSelectedProduct(p);
-    setModalOpen(true);
-  };
-
   return (
-    <section id="sweet-products" className="py-12 px-4 section-cream">
-      <div className="container max-w-6xl">
+    <section id="sweet-products" className="py-12 section-cream">
+      <div className="container max-w-7xl">
         <h2 className="section-title">Viennoiseries</h2>
         <p className="text-center text-muted-foreground mb-6 max-w-2xl mx-auto">
           Une viennoiserie à enfourner chez soi facilement, pour embaumer la maison d'une douce odeur de boulangerie.
@@ -58,19 +50,12 @@ const SweetProductsSection = () => {
           ))}
         </ul>
 
-        <ProductLabelModal
-          product={selectedProduct}
-          open={modalOpen}
-          onOpenChange={setModalOpen}
-        />
-
         <GrilleProduits
           produits={VIENNOISERIES}
           statut={statut}
           bordures={BORDURE_PRODUIT}
           badges={BADGES}
           onAjouter={handleAdd}
-          onDetails={handleDetails}
         />
 
         {/* Préparation, comme sur l'étiquette */}

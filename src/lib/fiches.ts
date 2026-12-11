@@ -8,7 +8,7 @@
    src/App.tsx, sa règle dans netlify.toml et son adresse dans
    public/sitemap.xml.
    =================================================================== */
-import { ALL_PRODUCTS, CUISSON, Product, ProductId, estBouchee, eur } from "./catalog";
+import { ALL_PRODUCTS, CUISSON, Product, ProductId, contenuSachet, estBouchee, eur } from "./catalog";
 
 /* --- Adresses des pages citées à plusieurs endroits du site (menu, pied de page, liens) --- */
 export const CHEMIN_MARSEILLE = "/marseille";
@@ -31,15 +31,24 @@ export interface Fiche {
   type?: string;
   /** Texte d'intro, affiché avant la description de l'étiquette. */
   intro: string;
-  /** Vrai : la gamme existe aussi en bouchées apéritives (ligne et lien vers leur page). */
-  enBouchees?: boolean;
+  /**
+   * La même recette dans l'autre format : sur la fiche d'un friand, les bouchées (lien « Aussi en
+   * bouchées apéritives ») ; sur la fiche des bouchées, le friand (lien « Aussi en friand »).
+   */
+  memeRecette?: ProductId;
 }
 
 const produit = (id: ProductId): Product => ALL_PRODUCTS.find((p) => p.id === id)!;
 const MINUTES = CUISSON.minutes;
 
-/** « Sachet de 6 à 10 € » : pièces et prix lus dans le catalogue. */
-const sachet = (id: ProductId) => `Sachet de ${produit(id).pieces} à ${eur(produit(id).price)}`;
+/**
+ * « Sachet de 6 à 10 € », « Sachet de 15 à 20 bouchées à 10 € » : contenu et prix lus dans le catalogue.
+ * Un contenu qui varie (piecesTexte) est écrit avec son unité (contenuSachet), jamais avec `pieces`.
+ */
+const sachet = (id: ProductId) => {
+  const p = produit(id);
+  return `Sachet de ${p.piecesTexte ? contenuSachet(p) : p.pieces} à ${eur(p.price)}`;
+};
 
 /* ███  TEXTES — À MODIFIER  ███
    Les chiffres (minutes, pièces, prix) viennent du catalogue. Les durées écrites en lettres
@@ -67,7 +76,7 @@ export const FICHES: Fiche[] = [
     titre: "La Montagne · Friand reblochon, lardons et oignons à cuire · Dedjo",
     description: `Friand feuilleté pur beurre au reblochon AOP, lardons et oignons, surgelé cru : ${MINUTES.feuilletes} minutes au four. ${sachet("montagne")}, à Marseille et en Savoie.`,
     type: "Friand au reblochon, lardons et oignons",
-    enBouchees: true,
+    memeRecette: "montagne-bouchees",
     intro:
       "La Montagne, c'est la tartiflette en feuilleté. Du reblochon AOP, des lardons fumés et des oignons, dans une pâte feuilletée pur beurre. Trente minutes au four, direct du congélateur : le feuilletage croustille et le reblochon fond.",
   },
@@ -77,9 +86,29 @@ export const FICHES: Fiche[] = [
     titre: "La Forêt · Feuilleté champignons et fromages savoyards · Dedjo",
     description: `Feuilleté pur beurre aux champignons, béchamel et fromages à fondue savoyarde, surgelé cru : ${MINUTES.feuilletes} minutes au four. ${sachet("foret")}.`,
     type: "Feuilleté aux champignons et fromages savoyards",
-    enBouchees: true,
+    memeRecette: "foret-bouchees",
     intro:
       "La Forêt, c'est le goût d'une fondue savoyarde dans un feuilleté. Des champignons de Paris, une béchamel douce et des fromages à fondue de Savoie (Emmental de Savoie, Cœur de Savoie, Abondance et Beaufort), dans une pâte feuilletée pur beurre. Trente minutes au four, et le fromage file.",
+  },
+  {
+    id: "foret-bouchees",
+    chemin: "/bouchees-la-foret",
+    titre: "Bouchées La Forêt · Champignons et fondue savoyarde à cuire · Dedjo",
+    description: `Bouchées feuilletées pur beurre aux champignons, béchamel et fromages à fondue savoyarde, surgelées crues : ${MINUTES.feuilletes} minutes au four. ${sachet("foret-bouchees")}.`,
+    type: "Bouchées champignons et fromages savoyards",
+    memeRecette: "foret",
+    intro:
+      "Le goût d'une fondue, en deux bouchées. Des champignons de Paris, une béchamel poivrée et quatre fromages de Savoie au lait cru, dans une pâte feuilletée pur beurre que je façonne à la main. Trente minutes au four, direct du congélateur : elles arrivent sur la table le fromage encore coulant.",
+  },
+  {
+    id: "montagne-bouchees",
+    chemin: "/bouchees-la-montagne",
+    titre: "Bouchées La Montagne · Reblochon, lardons et oignons à cuire · Dedjo",
+    description: `Bouchées feuilletées pur beurre au reblochon AOP, lardons et oignons, surgelées crues : ${MINUTES.feuilletes} minutes au four. ${sachet("montagne-bouchees")}.`,
+    type: "Bouchées reblochon, lardons et oignons",
+    memeRecette: "montagne",
+    intro:
+      "La tartiflette, version apéro. Des lardons, des oignons et du reblochon AOP, dans une pâte feuilletée pur beurre que je façonne à la main. Trente minutes au four, direct du congélateur : le reblochon gratine en tuile croustillante autour de chaque bouchée.",
   },
 ];
 
