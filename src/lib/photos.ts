@@ -16,7 +16,7 @@ import { ALL_PRODUCTS } from "@/lib/catalog";
    sa clé {id}-{n}, ex. "lune-2": "La Lune coupée en deux, le feuilletage bien visible". */
 const ALT: Record<string, string> = {
   "lune-2": "Un brunch vu du dessus : La Lune garnie de fromage fondu, une Cabosse et un café",
-  "cabosse-1": "Deux Cabosses l'une sur l'autre, celle du bas coupée sur son feuilletage et ses barres de chocolat",
+  "cabosse-1": "Une Cabosse coupée en deux, son feuilletage alvéolé enroulé autour des barres de chocolat fondu",
   "montagne-1": "La Montagne cuite dans une assiette, son feuilletage doré ouvert sur le reblochon, avec une salade verte",
   "montagne-2": "La Montagne ouverte en deux dans l'assiette, le reblochon fondu et les lardons au cœur du feuilletage, avec une salade verte",
   "montagne-bouchees-1": "Huit bouchées La Montagne crues disposées en fleur",
