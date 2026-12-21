@@ -22,7 +22,7 @@ const HistoireSection = () => {
           </p>
 
           <p>
-            Peut-être que cet amour pour l'artisanat culinaire est né de la grande technique et des connaissances qu'il est nécessaire de maîtriser pour mener à bien une recette et stimuler les sens, tout en gardant la simplicité d'une bonne bouffe. Peut-être incarne-t-il, par essence, toutes les valeurs qui m'ont été transmises par mes anciens. Peut-être me permet-il de sourire en partageant avec fierté un produit qui m'a demandé temps et travail pour parvenir à le maîtriser ?
+            Peut-être que cet amour pour l'artisanat culinaire est né de la grande technique et des connaissances qu'il est nécessaire de maîtriser pour mener à bien une recette et stimuler les sens, tout en gardant la simplicité d'une bonne bouffe. Peut-être incarne-t-il, par essence, toutes les valeurs transmises par mes anciens. Peut-être me permet-il de sourire en partageant avec fierté un produit qui m'a demandé temps et travail pour parvenir à le maîtriser ?
           </p>
 
           <p>
