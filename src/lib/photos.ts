@@ -22,6 +22,7 @@ const ALT: Record<string, string> = {
   "montagne-bouchees-1": "Huit bouchées La Montagne crues disposées en fleur",
   "montagne-bouchees-2": "Deux bouchées La Montagne crues vues de côté, le reblochon roulé dans la pâte feuilletée",
   "montagne-bouchees-3": "Une bouchée La Montagne cuite, le feuilletage doré et le reblochon fondu",
+  "foret-1": "La Forêt cuite, son feuilletage doré et gonflé, la sauce aux champignons et au fromage qui coule autour",
   "foret-bouchees-1": "Bouchées La Forêt crues, carrés de pâte feuilletée fermés à la main",
   "foret-bouchees-2": "Quatre bouchées La Forêt cuites, bien dorées",
 };
