@@ -22,6 +22,21 @@ test("tri du plus récent au plus ancien", () => {
   assert.deepEqual(auteurs(filtrerAvis(liste, undefined, AUJOURDHUI)), ["B", "A", "C"]);
 });
 
+test("les avis avec photos passent en premier, puis du plus récent au plus ancien", () => {
+  const liste = [
+    avis("Récent", "2026-12-01"),
+    { ...avis("Photo ancienne", "2026-03-10"), avecPhotos: true },
+    avis("Ancien", "2026-01-05"),
+    { ...avis("Photo récente", "2026-11-20"), avecPhotos: true },
+  ];
+  assert.deepEqual(auteurs(filtrerAvis(liste, undefined, AUJOURDHUI)), [
+    "Photo récente",
+    "Photo ancienne",
+    "Récent",
+    "Ancien",
+  ]);
+});
+
 test("filtre par lieu : les avis sans lieu sont inclus", () => {
   const liste = [avis("M", "2026-10-01", "marseille"), avis("S", "2026-10-02", "savoie"), avis("T", "2026-10-03")];
   assert.deepEqual(auteurs(filtrerAvis(liste, "marseille", AUJOURDHUI)), ["T", "M"]);

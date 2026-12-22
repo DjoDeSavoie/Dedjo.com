@@ -78,7 +78,8 @@ const Confidentialite = () => {
           </li>
           <li>
             <strong>Avis clients</strong> : prénom et initiale du nom de l'auteur, note, texte et date de l'avis, recopiés
-            depuis la fiche Google de Dedjo, pour les afficher sur le site.
+            depuis la fiche Google de Dedjo, pour les afficher sur le site ; photos jointes à l'avis, avec l'accord de
+            leur auteur.
           </li>
           <li>
             <strong>Sécurité</strong> : une empreinte de l'adresse IP (l'adresse IP elle-même n'est pas transmise), ainsi
@@ -99,7 +100,7 @@ const Confidentialite = () => {
           </li>
           <li>Formulaire de contact : intérêt légitime de Dedjo à répondre aux messages reçus (article 6.1.f).</li>
           <li>Newsletter : consentement (article 6.1.a), qui peut être retiré à tout moment.</li>
-          <li>Avis clients : intérêt légitime de Dedjo à présenter des avis sur ses produits (article 6.1.f).</li>
+          <li>Avis clients : intérêt légitime de Dedjo à présenter des avis sur ses produits (article 6.1.f) ; photos jointes : consentement (article 6.1.a).</li>
           <li>Sécurité : intérêt légitime de Dedjo à protéger le service contre les abus (article 6.1.f).</li>
         </Liste>
       </Article>

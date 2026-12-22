@@ -56,11 +56,12 @@ const MentionsLegales = () => {
         <p>
           Les avis affichés sur dedjo.com ont été publiés par leurs auteurs sur la fiche Google de Dedjo. J'en choisis une
           sélection, que je recopie sans rien modifier, avec le prénom et l'initiale du nom de l'auteur, la note et la date
-          de publication. La date de l'expérience est indiquée quand je la connais.
+          de publication. La date de l'expérience est indiquée quand je la connais. Les photos jointes à un avis ne sont
+          affichées qu'avec l'accord de leur auteur.
         </p>
         <p>
-          Les avis sont classés du plus récent au plus ancien. Je ne les contrôle pas : seules les règles de modération de
-          Google s'y appliquent.
+          Les avis publiés avec des photos sur Google s'affichent en premier ; les avis sont ensuite classés du plus récent
+          au plus ancien. Je ne les contrôle pas : seules les règles de modération de Google s'y appliquent.
         </p>
         <p>Aucune contrepartie n'est offerte en échange d'un avis.</p>
         <p>

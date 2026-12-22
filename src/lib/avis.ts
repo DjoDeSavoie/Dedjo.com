@@ -18,6 +18,12 @@
        lieu: "marseille",           // facultatif : "marseille" ou "savoie" ; sans lieu, l'avis
                                     // s'affiche sur les deux pages de lieu
        experience: "janvier 2026",  // facultatif : date de la commande ou de la visite, en clair
+       avecPhotos: true,            // facultatif : l'auteur a joint des photos sur Google ; ces avis
+                                    // passent en premier
+       photos: [{ fichier: "prenom-n-1", alt: "Ce qu'on voit" }],
+                                    // facultatif : photos à afficher sur la carte, deux au plus, seulement
+                                    // avec l'accord écrit de l'auteur ; fichier dans src/assets/avis/,
+                                    // sans « .webp » (640 × 853 px, sans métadonnées)
        texte: "Texte de l'avis",
      },
 
@@ -46,9 +52,27 @@ export type Avis = {
   lieu?: Lieu;
   /** Date de la commande ou de la visite, en clair (« novembre 2026 »). */
   experience?: string;
+  /** L'auteur a joint des photos à son avis sur Google : l'avis passe avant ceux sans photo. */
+  avecPhotos?: boolean;
+  /** Photos affichées sur la carte, avec l'accord de l'auteur : src/assets/avis/{fichier}.webp. */
+  photos?: { fichier: string; alt: string }[];
 };
 
 export const AVIS: Avis[] = [
+  {
+    auteur: "Valérie-Anne M.",
+    date: "2026-12",
+    note: 5,
+    experience: "décembre 2026",
+    avecPhotos: true,
+    // Accord de l'auteur obtenu par Jonathan (décembre 2026)
+    photos: [
+      { fichier: "valerie-anne-m-1", alt: "Une viennoiserie croquée, tenue à la main, la mie bien visible" },
+      { fichier: "valerie-anne-m-2", alt: "Deux croissants et deux pains au chocolat cuits, sur une assiette bleue" },
+    ],
+    texte:
+      "Produits de qualité, déjà surgelés donc très pratique. Jonathan est passionné, professionnel et ultra gentil.",
+  },
   {
     auteur: "Maël H.",
     date: "2026-11",
@@ -63,6 +87,7 @@ export const AVIS: Avis[] = [
     date: "2026-11",
     note: 5,
     experience: "novembre 2026",
+    avecPhotos: true,
     texte: "Croissants exceptionnels et faciles à cuire, je recommande.",
   },
 ];
@@ -90,7 +115,7 @@ export const dateAuMois = (date: string): boolean => /^\d{4}-\d{2}$/.test(date.t
 
 /**
  * Avis à afficher : publiés il y a moins de DUREE_AFFICHAGE_MOIS mois, du lieu demandé (ou sans lieu),
- * triés du plus récent au plus ancien. Les avis à la date invalide sont écartés.
+ * ceux avec photos d'abord, puis du plus récent au plus ancien. Les avis à la date invalide sont écartés.
  */
 export const filtrerAvis = (liste: Avis[], lieu?: Lieu, aujourdhui: Date = new Date()): Avis[] => {
   const limite = new Date(aujourdhui.getFullYear(), aujourdhui.getMonth() - DUREE_AFFICHAGE_MOIS, aujourdhui.getDate());
@@ -100,7 +125,10 @@ export const filtrerAvis = (liste: Avis[], lieu?: Lieu, aujourdhui: Date = new D
       (e): e is { avis: Avis; date: Date } =>
         e.date !== null && e.date > limite && (!lieu || !e.avis.lieu || e.avis.lieu === lieu),
     )
-    .sort((a, b) => b.date.getTime() - a.date.getTime())
+    .sort(
+      (a, b) =>
+        Number(b.avis.avecPhotos ?? false) - Number(a.avis.avecPhotos ?? false) || b.date.getTime() - a.date.getTime(),
+    )
     .map((e) => e.avis);
 };
 

@@ -21,7 +21,36 @@ import { cn } from "@/lib/utils";
 const TITRE = "Ce qu'ils en disent";
 const SOUS_TITRE = "Avis publiés sur ma fiche Google.";
 const INFORMATION =
-  "Une sélection d'avis Google, recopiés tels quels et classés du plus récent au plus ancien. Je ne les vérifie pas.";
+  "Une sélection d'avis Google, recopiés tels quels : d'abord ceux publiés avec des photos, puis du plus récent au plus ancien. Je ne les vérifie pas.";
+
+/* Photos jointes aux avis, affichées avec l'accord de leur auteur. Un fichier absent est ignoré. */
+const FICHIERS_AVIS = import.meta.glob<string>("/src/assets/avis/*.webp", { eager: true, import: "default" });
+const photosAvis = (avis: Avis) =>
+  (avis.photos ?? [])
+    .map(({ fichier, alt }) => ({ src: FICHIERS_AVIS[`/src/assets/avis/${fichier}.webp`], alt }))
+    .filter((p) => p.src)
+    .slice(0, 2);
+
+const PhotosAvis = ({ avis }: { avis: Avis }) => {
+  const photos = photosAvis(avis);
+  if (!photos.length) return null;
+  return (
+    <div className="grid grid-cols-2 gap-2">
+      {photos.map((p) => (
+        <img
+          key={p.src}
+          src={p.src}
+          alt={p.alt}
+          width={640}
+          height={853}
+          loading="lazy"
+          decoding="async"
+          className="w-full h-auto aspect-[3/4] object-cover rounded-xl"
+        />
+      ))}
+    </div>
+  );
+};
 
 /** « Publié le 28 novembre 2026 » ou « Publié en novembre 2026 », puis l'expérience si elle est connue. */
 const lignePublication = (avis: Avis): string => {
@@ -82,6 +111,7 @@ const AvisClients = ({ lieu, max = 3, variante = "accueil" }: AvisClientsProps) 
             <figure className="flex flex-col gap-3 h-full">
               <Etoiles note={a.note} />
               <blockquote className="leading-relaxed text-foreground/90">« {a.texte} »</blockquote>
+              <PhotosAvis avis={a} />
               <figcaption className="mt-auto pt-1">
                 <p className="font-bold text-foreground">{a.auteur}</p>
                 <p className="text-sm text-muted-foreground mt-0.5">{lignePublication(a)}</p>
