@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState } from "react";
+import { fr } from "date-fns/locale/fr";
 import { Link, useSearchParams } from "react-router-dom";
 import { MARGES_PAGE, defilement } from "@/lib/utils";
 import { ArrowLeft, Check, CheckCircle2, Loader2, Snowflake } from "lucide-react";
@@ -7,6 +8,7 @@ import AdresseAutocomplete from "@/components/AdresseAutocomplete";
 import PhotoProduit from "@/components/PhotoProduit";
 import ProductTags, { StatutProduit, Tampons } from "@/components/ProductTags";
 import LivraisonJauge from "@/components/LivraisonJauge";
+import { Calendar } from "@/components/ui/calendar";
 import { useCart } from "@/context/CartContext";
 import { CLE_DISPONIBILITE, useDisponibilite } from "@/hooks/useDisponibilite";
 import { useQueryClient } from "@tanstack/react-query";
@@ -42,16 +44,26 @@ const lienClass = "font-bold text-[#185FA5] underline underline-offset-2 hover:t
 const formatDate = (iso: string) =>
   new Date(`${iso}T12:00:00`).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" });
 
+/** Date locale → AAAA-MM-JJ (sans passer par UTC, qui décalerait d'un jour). */
+const versIso = (d: Date) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+
+/** Aujourd'hui + n jours, à midi. */
+const dansJours = (n: number): Date => {
+  const d = new Date();
+  d.setHours(12, 0, 0, 0);
+  d.setDate(d.getDate() + n);
+  return d;
+};
+
 /** Les prochaines dates (AAAA-MM-JJ) qui tombent le `jour` voulu, au moins CONFIG.leadDays jours après aujourd'hui. */
 const prochainesDates = (jour: number, nombre = 6): string[] => {
-  const premier = new Date();
-  premier.setHours(12, 0, 0, 0);
-  premier.setDate(premier.getDate() + CONFIG.leadDays);
+  const premier = dansJours(CONFIG.leadDays);
   premier.setDate(premier.getDate() + ((jour - premier.getDay() + 7) % 7));
   return Array.from({ length: nombre }, (_, i) => {
     const d = new Date(premier);
     d.setDate(premier.getDate() + 7 * i);
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    return versIso(d);
   });
 };
 
@@ -135,11 +147,16 @@ const Commande = () => {
 
   const secteur = SECTEURS.find((s) => s.id === form.secteur);
   const isLivraison = secteur?.livraison ?? false;
-  const dates = useMemo(() => (secteur ? prochainesDates(secteur.jour) : []), [secteur]);
+  const dates = useMemo(() => (secteur && secteur.jour !== null ? prochainesDates(secteur.jour) : []), [secteur]);
   const livraisonOfferte = totalSachets >= CONFIG.livraisonOfferteDes;
   const fraisLivraison = isLivraison && totalSachets > 0 && !livraisonOfferte ? CONFIG.fraisLivraison : 0;
   const totalAPayer = total + fraisLivraison;
   const sachetsManquants = Math.max(0, CONFIG.livraisonOfferteDes - totalSachets);
+
+  // Secteur livré tous les jours (jour: null) : calendrier, du premier au dernier jour possible
+  const tousLesJours = secteur?.jour === null;
+  const premierJour = dansJours(CONFIG.leadDays);
+  const dernierJour = dansJours(CONFIG.joursMaxAvance);
 
   // Changer de secteur change le jour possible : on vide la date choisie
   const choisirSecteur = (id: string) => setForm((f) => ({ ...f, secteur: id, date: "" }));
@@ -607,29 +624,73 @@ const Commande = () => {
           )}
 
           <div className="mb-4">
-            <label htmlFor="date" className="block font-bold mb-1.5 text-sm">
-              {isLivraison ? "Date de livraison" : secteur ? "Date de retrait" : "Date"}{" "}
-              <span className="text-destructive">*</span>
-            </label>
-            <select
-              id="date"
-              value={form.date}
-              onChange={(e) => set("date", e.target.value)}
-              disabled={!secteur}
-              className={`${inputClass} disabled:opacity-60 disabled:cursor-not-allowed`}
-            >
-              <option value="">
-                {secteur ? `Choisis un ${JOURS_SEMAINE[secteur.jour]}` : "Choisis d'abord ton secteur"}
-              </option>
-              {dates.map((d) => (
-                <option key={d} value={d}>
-                  {formatDate(d)}
-                </option>
-              ))}
-            </select>
-            <p className="text-sm text-muted-foreground mt-1.5">
-              Pense à commander quelques jours à l'avance — je prépare tout à la main.
-            </p>
+            {tousLesJours ? (
+              <fieldset>
+                <legend className="block font-bold mb-1.5 text-sm">
+                  Date de livraison <span className="text-destructive">*</span>
+                </legend>
+                <div className="max-w-md rounded-2xl border-2 border-border bg-white p-2 sm:p-4">
+                  <Calendar
+                    mode="single"
+                    required
+                    locale={fr}
+                    selected={form.date ? new Date(`${form.date}T12:00:00`) : undefined}
+                    onSelect={(d) => d && set("date", versIso(d))}
+                    defaultMonth={form.date ? new Date(`${form.date}T12:00:00`) : premierJour}
+                    fromDate={premierJour}
+                    toDate={dernierJour}
+                    showOutsideDays={false}
+                    className="p-0"
+                    classNames={{
+                      months: "block",
+                      month: "space-y-2",
+                      caption: "relative flex h-11 items-center justify-center",
+                      caption_label: "text-base font-bold first-letter:uppercase",
+                      nav_button:
+                        "flex h-11 w-11 items-center justify-center rounded-xl text-[#185FA5] transition hover:bg-[#eef5fc] disabled:opacity-30",
+                      nav_button_previous: "absolute left-0",
+                      nav_button_next: "absolute right-0",
+                      head_cell: "flex-1 text-xs font-normal text-muted-foreground",
+                      row: "mt-1 flex w-full",
+                      cell: "flex-1 p-0 text-center",
+                      day: "h-11 w-full max-w-11 rounded-xl text-base font-bold text-[#185FA5] transition hover:bg-[#eef5fc] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#2A7FD0]",
+                      day_selected: "!bg-[#185FA5] !text-white",
+                      day_today: "",
+                      day_disabled: "!font-normal !text-muted-foreground opacity-50 hover:!bg-transparent",
+                    }}
+                  />
+                </div>
+                <p aria-live="polite" className="mt-2 text-sm font-bold text-[#185FA5]">
+                  {form.date ? `Livraison le ${formatDate(form.date)}` : "Je livre tous les jours : touche la date qui t'arrange."}
+                </p>
+              </fieldset>
+            ) : (
+              <>
+                <label htmlFor="date" className="block font-bold mb-1.5 text-sm">
+                  {isLivraison ? "Date de livraison" : secteur ? "Date de retrait" : "Date"}{" "}
+                  <span className="text-destructive">*</span>
+                </label>
+                <select
+                  id="date"
+                  value={form.date}
+                  onChange={(e) => set("date", e.target.value)}
+                  disabled={!secteur}
+                  className={`${inputClass} disabled:opacity-60 disabled:cursor-not-allowed`}
+                >
+                  <option value="">
+                    {secteur ? `Choisis un ${JOURS_SEMAINE[secteur.jour]}` : "Choisis d'abord ton secteur"}
+                  </option>
+                  {dates.map((d) => (
+                    <option key={d} value={d}>
+                      {formatDate(d)}
+                    </option>
+                  ))}
+                </select>
+                <p className="text-sm text-muted-foreground mt-1.5">
+                  Pense à commander quelques jours à l'avance — je prépare tout à la main.
+                </p>
+              </>
+            )}
           </div>
         </section>
         )}

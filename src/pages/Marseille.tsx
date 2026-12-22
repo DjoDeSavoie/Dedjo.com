@@ -18,12 +18,12 @@ import {
 import {
   CONFIG,
   CUISSON,
-  JOURS_SEMAINE,
   MOYENS_PAIEMENT,
   PRIX_SACHET,
   SECTEURS,
   eur,
   pluralize,
+  quandLivraison,
 } from "@/lib/catalog";
 import { assezDAvis } from "@/lib/avis";
 import { CHEMIN_GUIDE, CHEMIN_SAVOIE, LIEN_GUIDE } from "@/lib/fiches";
@@ -31,29 +31,29 @@ import { useMetaPage } from "@/lib/seo";
 
 /* Valeurs lues dans le catalogue (src/lib/catalog.ts) : ne pas les recopier dans les textes. */
 const SECTEUR = SECTEURS.find((s) => s.id === "marseille")!;
-/** « samedi » */
-const JOUR_LIVRAISON = JOURS_SEMAINE[SECTEUR.jour];
-/** « vendredi » : dernier jour pour commander (CONFIG.leadDays jours avant la livraison). */
-const DERNIER_JOUR_COMMANDE = JOURS_SEMAINE[(SECTEUR.jour - CONFIG.leadDays + 7) % 7];
+/** « le jour de ton choix » */
+const QUAND_LIVRAISON = quandLivraison(SECTEUR);
+/** « la veille » : dernier moment pour commander (CONFIG.leadDays jours avant la livraison). */
+const LIMITE_COMMANDE = CONFIG.leadDays === 1 ? "la veille" : `${CONFIG.leadDays} jours avant`;
 const MINUTES = CUISSON.minutes;
 
 /* ███  TEXTES — À MODIFIER  ███
    Dans un texte : [mots](/adresse) crée un lien, **mots** met en gras.
    Les jours, prix, frais, durées et température viennent du catalogue. */
 const TITRE_ONGLET = "Viennoiseries et feuilletés savoyards à cuire, livrés à Marseille · Dedjo";
-const DESCRIPTION = `Croissants, pains au chocolat et feuilletés savoyards faits main, à cuire direct du congélateur. Livrés le ${JOUR_LIVRAISON} matin à Marseille, Allauch et Plan-de-Cuques.`;
+const DESCRIPTION = `Croissants, pains au chocolat et feuilletés savoyards faits main, à cuire direct du congélateur. Livrés ${QUAND_LIVRAISON} à Marseille, Allauch et Plan-de-Cuques.`;
 
 const LIEU = "Marseille · Allauch · Plan-de-Cuques";
 const TITRE = "Viennoiseries et feuilletés artisanaux, livrés à Marseille";
-const INTRO = `Façonnés à la main à Marseille, surgelés crus, livrés le ${JOUR_LIVRAISON} matin. Tu les cuis quand tu veux : ${MINUTES.viennoiseries} minutes plus tard, la maison sent comme à la boulangerie.`;
+const INTRO = `Façonnés à la main à Marseille, surgelés crus, livrés ${QUAND_LIVRAISON}. Tu les cuis quand tu veux : ${MINUTES.viennoiseries} minutes plus tard, la maison sent comme à la boulangerie.`;
 
 const PRATIQUE: FaitPratique[] = [
-  { titre: `Le ${JOUR_LIVRAISON} matin`, texte: "Partout à Marseille, Allauch et Plan-de-Cuques" },
+  { titre: QUAND_LIVRAISON.replace(/^l/, "L"), texte: "Partout à Marseille, Allauch et Plan-de-Cuques" },
   {
     titre: `${eur(PRIX_SACHET)} le sachet`,
     texte: `Livraison ${eur(CONFIG.fraisLivraison)}, offerte dès ${pluralize(CONFIG.livraisonOfferteDes, "sachet", "sachets")}`,
   },
-  { titre: `Jusqu'au ${DERNIER_JOUR_COMMANDE}`, texte: "Commande sur dedjo.com" },
+  { titre: `Jusqu'à ${LIMITE_COMMANDE}`, texte: "Commande sur dedjo.com" },
   { titre: "À la livraison", texte: `Paiement ${MOYENS_PAIEMENT}` },
 ];
 
@@ -62,8 +62,8 @@ const GALERIE = "La carte en images";
 const COMMENT = {
   titre: "Comment ça marche",
   etapes: [
-    `Tu commandes sur dedjo.com, au plus tard le ${DERNIER_JOUR_COMMANDE}.`,
-    `Je te livre le ${JOUR_LIVRAISON} matin, chez toi.`,
+    `Tu commandes sur dedjo.com et tu choisis ta date de livraison, au plus tard ${LIMITE_COMMANDE}.`,
+    `Je te livre chez toi, ${QUAND_LIVRAISON}.`,
     `Direct du congélateur au four préchauffé à ${CUISSON.temperature} °C : ${MINUTES.viennoiseries} minutes pour les viennoiseries, ${MINUTES.feuilletes} pour les feuilletés. [${LIEN_GUIDE}](${CHEMIN_GUIDE})`,
   ],
 };

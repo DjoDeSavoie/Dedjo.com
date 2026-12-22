@@ -13,6 +13,8 @@ Compte environ 20 minutes. Il te faut : ton compte Google, l'accès à Netlify, 
 
 > **Mise à jour « Atelier (stock) »** (lot 1, octobre 2026) : un second fichier, `Stock.gs`, rejoint `Code.gs` dans l'éditeur, et `Code.gs` change. Suis la section « [Atelier (stock)](#atelier-stock) », en bas de ce document. Tant que la propriété `STOCK_ACTIF` est absente, les commandes fonctionnent exactement comme avant.
 
+> **Mise à jour « livraison tous les jours »** (décembre 2026) : à Marseille, le client choisit n'importe quel jour. **Le script d'abord** : recolle **tout** le nouveau `Code.gs`, 💾 Enregistrer, puis **Déployer > Gérer les déploiements > ✏️ > Version : Nouvelle version > Déployer**. **Puis le site** (fusion dans `main`). Dans l'autre ordre, toutes les commandes seraient refusées (nouvelle version des CGV inconnue du script).
+
 > **Mise à jour « CGV »** (lot 2) : le script refuse désormais toute commande sans acceptation des CGV. Publie donc **d'abord le site** (fusion dans `main`, déploiement Netlify terminé), **puis** recolle **tout** le nouveau `Code.gs`, 💾 Enregistrer, et publie une **nouvelle version** du déploiement. Dans l'autre ordre, toutes les commandes seraient refusées en attendant le site. La colonne « Version CGV » s'ajoute toute seule, en dernière position, à la commande suivante.
 
 > **Mise à jour « limites anti-abus »** (octobre 2026) : recolle **tout** le nouveau `Code.gs`, 💾 Enregistrer, puis publie une **nouvelle version** du déploiement (point 3 ci-dessous). Aucune propriété à ajouter : le script crée lui-même `EMAILS_CLIENTS_JOUR`. Détails : « Limites anti-abus », plus bas.

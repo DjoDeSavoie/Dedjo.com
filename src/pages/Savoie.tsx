@@ -18,14 +18,14 @@ import {
   SectionTitree,
 } from "@/components/PageLieu";
 import { assezDAvis } from "@/lib/avis";
-import { JOURS_SEMAINE, PRIX_SACHET, SECTEURS, eur } from "@/lib/catalog";
+import { PRIX_SACHET, SECTEURS, eur, quandLivraison } from "@/lib/catalog";
 import { CHEMIN_GUIDE, CHEMIN_MARSEILLE, LIEN_GUIDE } from "@/lib/fiches";
 import { PIZZAS_SALEES, PIZZAS_SUCREES } from "@/lib/pizzas";
 import { useMetaPage } from "@/lib/seo";
 
 /* Valeurs lues dans le catalogue (src/lib/catalog.ts) : ne pas les recopier dans les textes. */
-/** « samedi » : jour de livraison à Marseille. */
-const JOUR_LIVRAISON_MARSEILLE = JOURS_SEMAINE[SECTEURS.find((s) => s.id === "marseille")!.jour];
+/** « le jour de ton choix » : livraison à Marseille. */
+const QUAND_LIVRAISON_MARSEILLE = quandLivraison(SECTEURS.find((s) => s.id === "marseille")!);
 
 /* ███  TEXTES — À MODIFIER  ███
    Dans un texte : [mots](/adresse) crée un lien, **mots** met en gras.
@@ -90,7 +90,7 @@ const QUESTIONS: { titre: string; liste: QuestionLieu[] } = {
     },
     {
       question: "Et à Marseille ?",
-      reponse: `[Je livre le ${JOUR_LIVRAISON_MARSEILLE} matin](${CHEMIN_MARSEILLE}).`,
+      reponse: `[Je livre à domicile, ${QUAND_LIVRAISON_MARSEILLE}](${CHEMIN_MARSEILLE}).`,
     },
   ],
 };
