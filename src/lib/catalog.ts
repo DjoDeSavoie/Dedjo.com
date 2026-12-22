@@ -13,6 +13,7 @@
 export const CONFIG = {
   whatsapp: "33777282023", // ← TON numéro WhatsApp, format international SANS le « + » (lien de secours si l'envoi échoue)
   leadDays: 1, // nb de jours mini avant la date souhaitée
+  joursMaxAvance: 42, // livraison : nb de jours maxi à l'avance (dates proposées dans le calendrier)
   livraisonOfferteDes: 3, // Marseille : livraison offerte à partir de ce nombre de sachets
   fraisLivraison: 5, // Marseille : frais de livraison (en €) en dessous de ce seuil
 };
@@ -46,12 +47,13 @@ export const statutSecours = (id: string): StatutSite =>
   DISPONIBILITE_SECOURS[id as ProductId] === true ? "disponible" : "bientot";
 
 /* ███  SECTEURS — retrait ou livraison  ███
-   jour : jour de retrait / livraison (0 = dimanche … 5 = vendredi, 6 = samedi) */
+   jour : jour de retrait / livraison (0 = dimanche … 5 = vendredi, 6 = samedi),
+          ou null = tous les jours, le client choisit sa date dans un calendrier */
 export interface Secteur {
   id: string;
   nom: string;
   detail: string;
-  jour: number;
+  jour: number | null;
   livraison: boolean;
 }
 
@@ -68,11 +70,15 @@ export const SECTEURS: Secteur[] = [
   {
     id: "marseille",
     nom: "Marseille et alentours",
-    detail: "Livraison locale à domicile, tous les samedis.",
-    jour: 6,
+    detail: "Livraison à domicile tous les jours, à la date de ton choix.",
+    jour: null,
     livraison: true,
   },
 ];
+
+/** « le jour de ton choix », ou « le samedi » si le secteur n'a qu'un jour de livraison. */
+export const quandLivraison = (s: Secteur): string =>
+  s.jour === null ? "le jour de ton choix" : `le ${JOURS_SEMAINE[s.jour]}`;
 
 /* --- Tarif : un prix unique par sachet (pas de dégressif pour le moment) --- */
 export const PRIX_SACHET = 10;

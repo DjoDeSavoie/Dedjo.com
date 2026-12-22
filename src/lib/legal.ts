@@ -13,7 +13,7 @@ import { CONFIG } from "./catalog";
  * ⚠️ À chaque modification des CGV : nouvelle date ici, ET ajout de cette date à CGV_VERSIONS
  *    dans apps-script/Code.gs. Publier d'abord le script (nouvelle version), puis le site.
  */
-export const CGV_VERSION = "2026-10-12";
+export const CGV_VERSION = "2026-12-22";
 
 /** « 2026-10-12 » → « 12 octobre 2026 » */
 export const dateLongue = (iso: string): string =>

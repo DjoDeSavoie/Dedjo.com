@@ -59,10 +59,10 @@ const PRODUITS_COLONNES_INITIALES = 8;
 // Livraison (Marseille) : frais en dessous du seuil, offerte à partir du seuil (en sachets, bouchées comprises)
 const LIVRAISON = { offerteDes: 3, frais: 5 };
 
-// jour : 0 = dimanche … 5 = vendredi, 6 = samedi
+// jour : 0 = dimanche … 5 = vendredi, 6 = samedi ; null = tous les jours, au choix du client
 const SECTEURS = {
   savoie: { nom: "Savoie", jour: 5, livraison: false, mode: "retrait Savoie" },
-  marseille: { nom: "Marseille et alentours", jour: 6, livraison: true, mode: "livraison Marseille" },
+  marseille: { nom: "Marseille et alentours", jour: null, livraison: true, mode: "livraison Marseille" },
 };
 
 // Signature des e-mails envoyés aux clients (texte ; les retours à la ligne sont conservés)
@@ -77,7 +77,7 @@ const PAIEMENT = "en espèces ou par virement";
 
 // Versions des CGV acceptées (CGV_VERSION dans src/lib/legal.ts). Pour une nouvelle version des CGV :
 // ajouter sa date ici et publier le script AVANT le site ; garder l'ancienne date quelques jours.
-const CGV_VERSIONS = ["2026-10-12"];
+const CGV_VERSIONS = ["2026-10-12", "2026-12-22"];
 
 // Couleurs Dedjo des e-mails
 const COULEURS = { nuit: "#163F6B", creme: "#FBF5E9", jaune: "#F9E830", bleu: "#7DC3E8", texte: "#2B2B2B" };
@@ -231,7 +231,7 @@ function valider(data) {
   const [annee, mois, jour] = date.split("-").map(Number);
   const jourDate = new Date(Date.UTC(annee, mois - 1, jour, 12));
   if (jourDate.getUTCMonth() !== mois - 1 || jourDate.getUTCDate() !== jour) throw new ErreurCommande("Date invalide.");
-  if (jourDate.getUTCDay() !== secteur.jour) {
+  if (secteur.jour !== null && jourDate.getUTCDay() !== secteur.jour) {
     throw new ErreurCommande(`La date doit tomber un ${JOURS[secteur.jour]}.`);
   }
   if (date < Utilities.formatDate(new Date(), FUSEAU, "yyyy-MM-dd")) {

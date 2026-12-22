@@ -15,7 +15,7 @@ const BADGES: Record<string, string> = { lune: "Classique", rose: "Favorite du c
 const ARGUMENTS: { icone: LucideIcon; titre: string; texte: string }[] = [
   { icone: Croissant, titre: "Pur beurre", texte: "Façonnées à la main, à Marseille." },
   { icone: Snowflake, titre: "Sans décongeler", texte: `Du congélateur au four, ${CUISSON.minutes.viennoiseries} minutes.` },
-  { icone: Truck, titre: `${PRIX_SACHET} € le sachet`, texte: "Livré le samedi matin à Marseille." },
+  { icone: Truck, titre: `${PRIX_SACHET} € le sachet`, texte: "Livré le jour de ton choix à Marseille." },
 ];
 
 const SweetProductsSection = () => {

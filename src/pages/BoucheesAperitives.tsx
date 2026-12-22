@@ -19,7 +19,6 @@ import {
   BOUCHEES,
   CONFIG,
   CUISSON,
-  JOURS_SEMAINE,
   PRIX_SACHET,
   Product,
   SACHET_BOUCHEES,
@@ -28,6 +27,7 @@ import {
   eur,
   nomComplet,
   pluralize,
+  quandLivraison,
 } from "@/lib/catalog";
 import { BORDURE_PRODUIT } from "@/lib/bordures";
 import { CHEMIN_GUIDE, CHEMIN_MARSEILLE, CHEMIN_SAVOIE, LIEN_GUIDE, ficheDe } from "@/lib/fiches";
@@ -35,8 +35,8 @@ import { photosDe } from "@/lib/photos";
 import { ORIGINE_SITE, useDonneesStructurees, useMetaPage } from "@/lib/seo";
 
 /* Valeurs lues dans le catalogue (src/lib/catalog.ts) : ne pas les recopier dans les textes. */
-/** « samedi » : jour de livraison à Marseille. */
-const JOUR_LIVRAISON = JOURS_SEMAINE[SECTEURS.find((s) => s.id === "marseille")!.jour];
+/** « le jour de ton choix » : livraison à Marseille. */
+const QUAND_LIVRAISON = quandLivraison(SECTEURS.find((s) => s.id === "marseille")!);
 const MINUTES = CUISSON.minutes.bouchees;
 
 /* ███  TEXTES — À MODIFIER  ███
@@ -90,7 +90,7 @@ const SAVOIE = {
 const OU = {
   titre: "Où les trouver",
   lignes: [
-    `[À Marseille, Allauch et Plan-de-Cuques](${CHEMIN_MARSEILLE}) : livraison le ${JOUR_LIVRAISON} matin. Livraison ${eur(CONFIG.fraisLivraison)}, offerte dès ${pluralize(CONFIG.livraisonOfferteDes, "sachet", "sachets")}.`,
+    `[À Marseille, Allauch et Plan-de-Cuques](${CHEMIN_MARSEILLE}) : livraison ${QUAND_LIVRAISON}. Livraison ${eur(CONFIG.fraisLivraison)}, offerte dès ${pluralize(CONFIG.livraisonOfferteDes, "sachet", "sachets")}.`,
     `[En Savoie](${CHEMIN_SAVOIE}) : dans le congélateur Dedjo du magasin de la Ferme de la Goëttaz, toute la semaine.`,
   ],
 };
