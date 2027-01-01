@@ -60,6 +60,14 @@ export type Avis = {
 
 export const AVIS: Avis[] = [
   {
+    auteur: "Farida M.",
+    date: "2027-01-01",
+    note: 5,
+    experience: "janvier 2027",
+    texte:
+      "Les croissants et pains au chocolat sont excellents, ils sont croustillants à souhait. Facile à préparer : du paquet au four, une petite attente, et voilà, les viennoiseries sont prêtes, simplissime!!!!!\nTrop bon !!!!!",
+  },
+  {
     auteur: "Valérie-Anne M.",
     date: "2026-12",
     note: 5,
