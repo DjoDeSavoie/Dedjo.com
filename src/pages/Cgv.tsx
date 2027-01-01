@@ -122,7 +122,8 @@ const Cgv = () => {
             {retrait.nom} : retrait le {JOURS_SEMAINE[retrait.jour]}, au marché de la Ferme de la Goëttaz, sans frais.
           </li>
           <li>
-            {livraison.nom} : livraison à domicile le {JOURS_SEMAINE[livraison.jour]}, effectuée par Dedjo, aux conditions de
+            {livraison.nom} : livraison à domicile{" "}
+            {livraison.jour === null ? "tous les jours de la semaine" : `le ${JOURS_SEMAINE[livraison.jour]}`}, effectuée par Dedjo, aux conditions de
             prix de l'article 4.
           </li>
         </Liste>

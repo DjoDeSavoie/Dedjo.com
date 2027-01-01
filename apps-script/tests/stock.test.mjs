@@ -328,7 +328,7 @@ test("commande du site sans STOCK_ACTIF : fonctionne comme avant, sans ouvrir le
 });
 
 /** Commande du site, comme la fonction Netlify : livraison à Marseille un samedi à venir. */
-function commander(env, quantites) {
+function commander(env, quantites, options = {}) {
   const samedi = new Date();
   samedi.setHours(12, 0, 0, 0);
   samedi.setDate(samedi.getDate() + 7 + ((6 - samedi.getDay() + 7) % 7));
@@ -343,9 +343,25 @@ function commander(env, quantites) {
     quantites,
     cgvAcceptees: true,
     cgvVersion: vm.runInContext("CGV_VERSIONS[CGV_VERSIONS.length - 1]", env.ctx),
+    ...options,
   };
   return JSON.parse(env.ctx.doPost({ postData: { contents: JSON.stringify(corps) } }).getContent());
 }
+
+test("date de commande : Marseille livrée les 7 jours de la semaine, Savoie le vendredi seulement", () => {
+  for (let i = 1; i <= 7; i++) {
+    const d = new Date();
+    d.setUTCHours(12, 0, 0, 0);
+    d.setUTCDate(d.getUTCDate() + i);
+    const date = d.toISOString().slice(0, 10);
+    const marseille = commander(creerEnvironnement(), { lune: 1 }, { date });
+    assert.equal(marseille.ok, true, `${date} : ${marseille.error}`);
+    const savoie = commander(creerEnvironnement(), { lune: 1 }, { date, secteur: "savoie", adresse: null });
+    if (d.getUTCDay() === 5) assert.equal(savoie.ok, true, savoie.error);
+    else assert.deepEqual(brut(savoie), { ok: false, error: "La date doit tomber un vendredi." });
+  }
+  assert.equal(commander(creerEnvironnement(), { lune: 1 }, { date: "2020-01-01" }).error, "Cette date est déjà passée.");
+});
 
 test("commande avec bouchées : comptées pour la livraison offerte, « 15 à 20 bouchées » dans l'e-mail", () => {
   const env = creerEnvironnement();

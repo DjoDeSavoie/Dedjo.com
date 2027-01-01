@@ -7,7 +7,7 @@ import ProductTags, { StatutProduit } from "@/components/ProductTags";
 import TexteRiche, { CLASSE_LIEN } from "@/components/TexteRiche";
 import { useCart } from "@/context/CartContext";
 import { useDisponibilite } from "@/hooks/useDisponibilite";
-import { ALL_PRODUCTS, JOURS_SEMAINE, ProductId, SECTEURS, VIENNOISERIES, contenuSachet, estBouchee, eur, nomComplet } from "@/lib/catalog";
+import { ALL_PRODUCTS, ProductId, SECTEURS, VIENNOISERIES, contenuSachet, estBouchee, eur, nomComplet, quandLivraison } from "@/lib/catalog";
 import {
   CHEMIN_BOUCHEES,
   CHEMIN_GUIDE,
@@ -22,8 +22,8 @@ import { TAILLES_PHOTO, photosDe } from "@/lib/photos";
 import { ORIGINE_SITE, useDonneesStructurees, useMetaPage } from "@/lib/seo";
 import { MARGES_PAGE } from "@/lib/utils";
 
-/* Valeur lue dans le catalogue (src/lib/catalog.ts). « samedi » : jour de livraison à Marseille. */
-const JOUR_LIVRAISON = JOURS_SEMAINE[SECTEURS.find((s) => s.id === "marseille")!.jour];
+/* Valeur lue dans le catalogue (src/lib/catalog.ts). « le jour de ton choix » : livraison à Marseille. */
+const QUAND_LIVRAISON = quandLivraison(SECTEURS.find((s) => s.id === "marseille")!);
 
 /* ███  TEXTES — À MODIFIER  ███
    Textes communs à toutes les fiches. Ceux de chaque produit (titre et description pour Google,
@@ -34,7 +34,7 @@ const INGREDIENTS_TITRE = "Ingrédients et allergènes";
 const OU_LE_TROUVER = {
   titre: "Où le trouver",
   lignes: [
-    `[À Marseille, Allauch et Plan-de-Cuques](${CHEMIN_MARSEILLE}) : livraison le ${JOUR_LIVRAISON} matin.`,
+    `[À Marseille, Allauch et Plan-de-Cuques](${CHEMIN_MARSEILLE}) : livraison ${QUAND_LIVRAISON}.`,
     `[En Savoie](${CHEMIN_SAVOIE}) : au magasin de la Ferme de la Goëttaz, selon les arrivages.`,
   ],
 };
