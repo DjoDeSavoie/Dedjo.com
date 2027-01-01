@@ -44,6 +44,11 @@ test("filtre par lieu : les avis sans lieu sont inclus", () => {
   assert.deepEqual(auteurs(filtrerAvis(liste, undefined, AUJOURDHUI)), ["T", "S", "M"]);
 });
 
+test("un avis masqué est écarté, même avec photos", () => {
+  const liste = [{ ...avis("Masqué", "2026-12-01"), avecPhotos: true, masque: true }, avis("Visible", "2026-11-01")];
+  assert.deepEqual(auteurs(filtrerAvis(liste, undefined, AUJOURDHUI)), ["Visible"]);
+});
+
 test("un avis de plus de 24 mois est écarté", () => {
   const liste = [avis("Vieux", "2024-12-06"), avis("Limite", "2024-12-08"), avis("Mois ancien", "2024-11")];
   assert.deepEqual(auteurs(filtrerAvis(liste, undefined, AUJOURDHUI)), ["Limite"]);

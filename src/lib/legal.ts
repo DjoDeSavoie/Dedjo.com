@@ -15,9 +15,11 @@ import { CONFIG } from "./catalog";
  */
 export const CGV_VERSION = "2026-10-12";
 
-/** « 2026-10-12 » → « 12 octobre 2026 » */
+/** « 2026-10-12 » → « 12 octobre 2026 », « 2027-01-01 » → « 1er janvier 2027 » */
 export const dateLongue = (iso: string): string =>
-  new Date(`${iso}T12:00:00`).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" });
+  new Date(`${iso}T12:00:00`)
+    .toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" })
+    .replace(/^1 /, "1er ");
 
 /** « 33777282023 » → « 07 77 28 20 23 » */
 const telephoneFrancais = (international: string): string =>

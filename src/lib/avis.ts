@@ -24,6 +24,8 @@
                                     // facultatif : photos à afficher sur la carte, deux au plus, seulement
                                     // avec l'accord écrit de l'auteur ; fichier dans src/assets/avis/,
                                     // sans « .webp » (640 × 853 px, sans métadonnées)
+       masque: true,                // facultatif : l'avis reste ici mais ne s'affiche pas ; retirer
+                                    // la ligne pour le réafficher
        texte: "Texte de l'avis",
      },
 
@@ -56,9 +58,27 @@ export type Avis = {
   avecPhotos?: boolean;
   /** Photos affichées sur la carte, avec l'accord de l'auteur : src/assets/avis/{fichier}.webp. */
   photos?: { fichier: string; alt: string }[];
+  /** Avis gardé dans la liste mais pas affiché, pour laisser la place à d'autres. */
+  masque?: boolean;
 };
 
 export const AVIS: Avis[] = [
+  // Publié le même jour que celui de Farida M., mais après : à date égale, l'ordre de la liste compte
+  {
+    auteur: "Pierre C.",
+    date: "2027-01-01",
+    note: 5,
+    experience: "janvier 2027",
+    texte: "Pour un petit déjeuner le premier jour de l'année, c'est réconfortant pour l'avenir.",
+  },
+  {
+    auteur: "Farida M.",
+    date: "2027-01-01",
+    note: 5,
+    experience: "janvier 2027",
+    texte:
+      "Les croissants et pains au chocolat sont excellents, ils sont croustillants à souhait. Facile à préparer : du paquet au four, une petite attente, et voilà, les viennoiseries sont prêtes, simplissime!!!!!\nTrop bon !!!!!",
+  },
   {
     auteur: "Valérie-Anne M.",
     date: "2026-12",
@@ -88,6 +108,8 @@ export const AVIS: Avis[] = [
     note: 5,
     experience: "novembre 2026",
     avecPhotos: true,
+    // Masqué le 2027-01-01 pour afficher ceux de Farida M. et Pierre C. (choix de Jonathan)
+    masque: true,
     texte: "Croissants exceptionnels et faciles à cuire, je recommande.",
   },
 ];
@@ -115,7 +137,8 @@ export const dateAuMois = (date: string): boolean => /^\d{4}-\d{2}$/.test(date.t
 
 /**
  * Avis à afficher : publiés il y a moins de DUREE_AFFICHAGE_MOIS mois, du lieu demandé (ou sans lieu),
- * ceux avec photos d'abord, puis du plus récent au plus ancien. Les avis à la date invalide sont écartés.
+ * ceux avec photos d'abord, puis du plus récent au plus ancien. Les avis masqués ou à la date invalide
+ * sont écartés.
  */
 export const filtrerAvis = (liste: Avis[], lieu?: Lieu, aujourdhui: Date = new Date()): Avis[] => {
   const limite = new Date(aujourdhui.getFullYear(), aujourdhui.getMonth() - DUREE_AFFICHAGE_MOIS, aujourdhui.getDate());
@@ -123,7 +146,7 @@ export const filtrerAvis = (liste: Avis[], lieu?: Lieu, aujourdhui: Date = new D
     .map((avis) => ({ avis, date: lireDateAvis(avis.date) }))
     .filter(
       (e): e is { avis: Avis; date: Date } =>
-        e.date !== null && e.date > limite && (!lieu || !e.avis.lieu || e.avis.lieu === lieu),
+        !e.avis.masque && e.date !== null && e.date > limite && (!lieu || !e.avis.lieu || e.avis.lieu === lieu),
     )
     .sort(
       (a, b) =>
